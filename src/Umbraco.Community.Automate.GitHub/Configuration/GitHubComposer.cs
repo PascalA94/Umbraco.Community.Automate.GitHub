@@ -1,9 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Umbraco.Automate.Core.Notifications;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Community.Automate.GitHub.Client;
+using Umbraco.Community.Automate.GitHub.Coalescing;
+using Umbraco.Community.Automate.GitHub.Connection;
 using Umbraco.Community.Automate.GitHub.Credentials;
+using Umbraco.Community.Automate.GitHub.Dedupe;
 
 namespace Umbraco.Community.Automate.GitHub.Configuration;
 
@@ -24,6 +29,19 @@ public sealed class GitHubComposer : IComposer
 
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<GitHubCredentialSourceCheck>();
+
+        // Stateless, so a singleton is safe (pitfall P2). It uses Automate's own non-redirecting client.
+        builder.Services.AddSingleton<IGitHubClient, GitHubClient>();
+
+        // In-memory, best-effort dedupe (design C6); one instance, state in an instance field (pitfall P2).
+        builder.Services.AddSingleton<DedupeCache>();
+
+        // One instance, held in an instance field (pitfall P2), registered twice so the hosted service flushes the same pending batches.
+        builder.Services.AddSingleton<CoalescingDispatcher>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<CoalescingDispatcher>());
+
+        // Without this handler an admin could save a pasted token as the credential name.
+        builder.AddNotificationHandler<ConnectionSavingNotification, CredentialNameSavingHandler>();
 
         // The check only logs, and a missing handler fails silently (contract 1.1), so a test pins this line.
         builder.AddNotificationHandler<UmbracoApplicationStartedNotification, GitHubCredentialStoreStartupCheck>();

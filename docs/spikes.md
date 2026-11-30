@@ -13,9 +13,10 @@ The verbatim isolation suite and conformance suite from `credential-helper-1.0.3
 
 ## S2: does `workflow_dispatch` return a run id? (2026-11-30)
 
-- A `POST /repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches` with `ref` and one input returned **204 No Content with no body and no run id** [verified live against the sandbox repository, using the unversioned default API version]. The run started and finished green a few seconds later with the input in its title.
-- **Consequence:** the dispatch action's run id and URL outputs are always null in the first release (design C7 holds; no correlation workaround ships). *Get workflow run* takes a run id the author already has.
-- **API versions** [verified live]: `GET /versions` returns `["2026-03-10","2022-11-28"]`. An unversioned request is served with deprecation and sunset headers (`Sunset: 10 Mar 2028`), and a request with `X-GitHub-Api-Version: 2026-03-10` is accepted (`X-Github-Api-Version-Selected: 2026-03-10`). GitHub documents no end-of-support date for 2026-03-10 and at least 24 months of support for the version it replaces [verified, GitHub API versions docs].
+- **With the unversioned default API version:** a `POST /repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches` with `ref` and one input returned **204 No Content, no body, no run id** [verified live against the sandbox repository].
+- **With `X-GitHub-Api-Version: 2026-03-10`:** the same call returned **200 OK with a JSON body holding `workflow_run_id`, `run_url` and `html_url`** [verified live, same repository]. So the run id is available on the pinned version. An undocumented `return_run_details` body field is not needed (sending `"true"` as a string was rejected as "not a boolean").
+- **Consequence:** the client pins `2026-03-10` and reads `workflow_run_id` and `html_url` when present. The dispatch action's run id and URL outputs are optional (null on a 204), so the frozen shape holds either way (design C7). The dispatch-then-check use case works through *Get workflow run*.
+- **API versions** [verified live]: `GET /versions` returns `["2026-03-10","2022-11-28"]`. An unversioned request is served with deprecation and sunset headers (`Sunset: 10 Mar 2028`); a request with `X-GitHub-Api-Version: 2026-03-10` is accepted (`X-Github-Api-Version-Selected: 2026-03-10`). GitHub documents no end-of-support date for 2026-03-10 and at least 24 months of support for the version it replaces [verified, GitHub API versions docs].
 - **Decision (C9):** the build-time constant is `2026-03-10`, sent as `X-GitHub-Api-Version` on every request. The connection's optional `ApiVersion` may name another supported version. Re-check `GET /versions` before each release.
 
 ## S3: secondary limits (2026-11-30)
