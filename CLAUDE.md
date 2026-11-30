@@ -20,6 +20,10 @@ bash build/check-vulnerable.sh
 bash build/check-release-version.sh release/0.0
 ```
 
+## Live gate
+
+A demo-only driver runs every action through Automate against a sandbox repository (`demo/.../LiveGate`, compiled only with `-p:DemoLive=true`, Development and loopback only). Put the sandbox token under `Umbraco:Automate:GitHub:Credentials:sandbox:Token` in user-secrets (never in a file), start the demo for one line with `-p:DemoLive=true`, and run `python3 demo/Umbraco.Community.Automate.GitHub.DemoSite/LiveGate/live-gate.py <line>`; results go in `docs/spikes.md`.
+
 ## Keep
 
 - All development and testing uses a personal GitHub account and throwaway sandbox repositories only. No other organisation's repository, token or data in tests, fixtures, demos or docs.
