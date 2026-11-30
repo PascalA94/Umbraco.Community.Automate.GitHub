@@ -88,7 +88,7 @@
     <Company>Pascal Meyer</Company>
     <Authors>Pascal Meyer</Authors>
     <Copyright>Copyright (c) Pascal Meyer $([System.DateTime]::Today.ToString('yyyy'))</Copyright>
-    <Product>GitHub for Umbraco Automate</Product>
+    <Product>GitHub connector for Umbraco Automate (community)</Product>
     <PackageProjectUrl>https://github.com/PascalA94/Umbraco.Community.Automate.GitHub</PackageProjectUrl>
     <RepositoryUrl>https://github.com/PascalA94/Umbraco.Community.Automate.GitHub</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
