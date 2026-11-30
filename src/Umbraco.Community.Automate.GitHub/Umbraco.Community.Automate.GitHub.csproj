@@ -8,7 +8,7 @@
 
   <PropertyGroup>
     <PackageId>Umbraco.Community.Automate.GitHub</PackageId>
-    <Title>GitHub for Umbraco Automate</Title>
+    <Title>GitHub connector for Umbraco Automate (community)</Title>
     <Description>Automate actions for GitHub: dispatch workflows, create issues and comments, and commit files, with package-owned credentials.</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>icon.png</PackageIcon>

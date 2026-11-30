@@ -1,4 +1,4 @@
-# GitHub for Umbraco Automate
+# GitHub connector for Umbraco Automate (community)
 
 Umbraco Automate actions for GitHub: dispatch workflows, create issues and comments, and commit files, with credentials owned by this package and never exposed to automation authors.
 
