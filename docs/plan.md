@@ -218,3 +218,15 @@ Create the public repo and the sandbox repo (Task 1); enter the token in user-se
 - **Spec coverage:** six actions (Tasks 7 to 10), connection (6), allow-list C4 and C8 (4), dedupe C6 (8), run id C7 (5, 7), API version C9 (5), S1 stop C10 (3), lines and floors (1, 15), release scheme and 19 hold (14, 15), M2 (16, 17), scope of use (Global Constraints, 12), stable only (Global Constraints, 14).
 - **Types:** `RepositoryRef`, `AllowedRepositoryGuard`, `GitHubException`, `GitHubErrorCategory`, `IGitHubClient` and its results are defined in Tasks 4 and 5 and used unchanged in 6 to 10.
 - **Proportion:** the plan is the decisions the builder cannot make alone; bodies are left to the builder.
+
+## Build rulings (M1 core, 2026-11-30)
+
+Decisions taken while building Tasks 4 to 11, where the plan or design left a choice or turned out wrong:
+
+1. **Error categories:** the package uses Automate's own `StepRunErrorCategory` (Authentication, ConfigurationError, Validation, RateLimiting, ServiceUnavailable, Timeout, InvalidResponse) directly, as Jira and Deploy Hooks do, instead of a second enum. Not found and not allowed map to ConfigurationError, conflict and invalid input to Validation.
+2. **API version and run id (spike S2, corrected):** with `X-GitHub-Api-Version: 2026-03-10` workflow dispatch returns 200 with `workflow_run_id`, `run_url` and `html_url`; only the old default version returns 204. The client pins `2026-03-10` and the dispatch outputs `RunId` and `RunUrl` are populated, still optional in the frozen shape.
+3. **Connection settings:** the optional `ApiVersion` field is left out of the first stable release (adding a field later is additive). Credential name, coalesce seconds and maximum wait seconds remain.
+4. **Dispatcher:** trimmed to what GitHub needs (no paths or tags). The coalescing key includes the repository, target and a hash of the inputs or payload, so only identical requests merge. It retries only `ServiceUnavailable` (5 s and 30 s): a timeout may have succeeded and a dispatch is not idempotent, and a rate limit must not be hammered.
+5. **Client shape:** failures are thrown as `GitHubException` (fixed message, null inner) rather than returned as values; `Preflight` (no network) lets coalesced dispatches fail in the step, and `CheckConnectionAsync` serves Test connection. The client is the only `TryGet` caller; the allow-list is checked after reading `AllowedRepositories` and before any request.
+6. **Bug caught by a test:** `$` in a .NET regex matches before a trailing newline, so `owner/name\n` passed; the repository and path patterns use `\z`.
+7. **Architecture test scope:** the static-field scan covers only this package's namespaces and skips compiler-generated lambda caches and the injected OpenAPI helper types.
