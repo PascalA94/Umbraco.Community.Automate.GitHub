@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Umbraco.Community.Automate.GitHub/Umbraco.Community.Automate.GitHub.csproj" />
+  <Project Path="Umbraco.Community.Automate.GitHub.Tests/Umbraco.Community.Automate.GitHub.Tests.csproj" />
+  <Project Path="Umbraco.Community.Automate.GitHub.IntegrationTests/Umbraco.Community.Automate.GitHub.IntegrationTests.csproj" />
+</Solution>

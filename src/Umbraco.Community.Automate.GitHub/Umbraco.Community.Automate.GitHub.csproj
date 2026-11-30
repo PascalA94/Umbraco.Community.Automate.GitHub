@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Umbraco.Community.Automate.GitHub</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Umbraco.Community.Automate.GitHub</PackageId>
+    <Title>GitHub for Umbraco Automate</Title>
+    <Description>Automate actions for GitHub: dispatch workflows, create issues and comments, and commit files, with package-owned credentials.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageTags>umbraco umbraco-marketplace umbracopackage umbraco-automate automate github</PackageTags>
+    <!-- No Marketplace tag on a release candidate. Remove with the label at 19.0.0 stable. -->
+    <PackageTags Condition="'$(AutomateMajor)' == '19'">$(PackageTags.Replace('umbraco-marketplace ', ''))</PackageTags>
+    <Description Condition="'$(AutomateMajor)' == '19'">$(Description) Line 19 is a release candidate built against Umbraco 19.0.0-rc1.</Description>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lets a test prove which Automate line this assembly was built for (ScaffoldTests). -->
+    <AssemblyMetadata Include="AutomateMajor" Value="$(AutomateMajor)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Automate.Core's nuspec accepts the CMS floors on every release but enforces none of them,
+         so Umbraco.Cms.Core is referenced directly (and the ranges stay closed). -->
+    <PackageReference Include="Umbraco.Automate.Core" />
+    <PackageReference Include="Umbraco.Cms.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.SourceLink.GitHub" PrivateAssets="all" />
+    <!-- CVE pins (Directory.Packages.props): build and audit only, not consumer dependencies. -->
+    <PackageReference Include="MessagePack" PrivateAssets="all" />
+    <PackageReference Include="OpenTelemetry.Api" PrivateAssets="all" />
+    <PackageReference Include="System.Security.Cryptography.Xml" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\assets\icon.png" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Umbraco.Community.Automate.GitHub.Tests" />
+    <InternalsVisibleTo Include="Umbraco.Community.Automate.GitHub.IntegrationTests" />
+    <!-- NSubstitute proxies for internal types -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+
+</Project>
