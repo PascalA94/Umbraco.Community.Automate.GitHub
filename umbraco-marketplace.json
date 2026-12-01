@@ -1,0 +1,28 @@
+{
+  "$schema": "https://marketplace.umbraco.com/umbraco-marketplace-schema.json",
+  "Title": "GitHub connector for Umbraco Automate (community)",
+  "Description": "Automate actions that dispatch GitHub workflows, create issues and comments, and commit files, with the token and the allowed repositories kept in configuration, not the database.",
+  "Category": "Editor Tools",
+  "PackageType": "Package",
+  "LicenseTypes": [
+    "Free"
+  ],
+  "DocumentationUrl": "https://github.com/PascalA94/Umbraco.Community.Automate.GitHub#readme",
+  "IssueTrackerUrl": "https://github.com/PascalA94/Umbraco.Community.Automate.GitHub/issues",
+  "LookingForContributors": true,
+  "AuthorDetails": {
+    "Name": "Pascal Meyer",
+    "Url": "https://github.com/PascalA94",
+    "ImageUrl": "https://github.com/PascalA94.png"
+  },
+  "Tags": [
+    "umbraco",
+    "umbraco-marketplace",
+    "automate",
+    "github",
+    "github-actions",
+    "workflow",
+    "issues",
+    "deploy"
+  ]
+}
