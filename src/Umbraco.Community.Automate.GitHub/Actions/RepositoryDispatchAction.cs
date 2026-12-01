@@ -47,11 +47,11 @@ public sealed class RepositoryDispatchAction : ActionBase<RepositoryDispatchSett
         using var scope = _scopes.CreateScope();
         var client = scope.ServiceProvider.GetRequiredService<IGitHubClient>();
         var eventType = (settings.EventType ?? string.Empty).Trim();
-        var payload = string.IsNullOrWhiteSpace(settings.ClientPayload) ? "{}" : settings.ClientPayload;
         var name = connection.CredentialName;
 
         try
         {
+            var payload = InputRules.PayloadFromRows(settings.ClientPayload);
             client.Preflight(name, repo);
             using (InputRules.RepositoryDispatch(eventType, payload, scope.ServiceProvider.GetRequiredService<IOptions<GitHubOptions>>().Value))
             {
@@ -61,7 +61,7 @@ public sealed class RepositoryDispatchAction : ActionBase<RepositoryDispatchSett
             if (coalesceSeconds == 0)
             {
                 await client.RepositoryDispatchAsync(name, repo, eventType, payload, cancellationToken);
-                return Success(new RepositoryDispatchOutput { Status = BatchStatus.Sent, BatchId = Guid.NewGuid() });
+                return Success(new RepositoryDispatchOutput { Status = BatchStatus.Sent });
             }
 
             var settingsForWindow = new CoalesceSettings(coalesceSeconds, Math.Clamp(connection.MaxWaitSeconds, 1, 3600));

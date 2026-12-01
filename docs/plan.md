@@ -230,3 +230,20 @@ Decisions taken while building Tasks 4 to 11, where the plan or design left a ch
 5. **Client shape:** failures are thrown as `GitHubException` (fixed message, null inner) rather than returned as values; `Preflight` (no network) lets coalesced dispatches fail in the step, and `CheckConnectionAsync` serves Test connection. The client is the only `TryGet` caller; the allow-list is checked after reading `AllowedRepositories` and before any request.
 6. **Bug caught by a test:** `$` in a .NET regex matches before a trailing newline, so `owner/name\n` passed; the repository and path patterns use `\z`.
 7. **Architecture test scope:** the static-field scan covers only this package's namespaces and skips compiler-generated lambda caches and the injected OpenAPI helper types.
+
+## Build rulings (whole-branch reviews, 2026-12-01)
+
+Two fresh-context reviews (security and QA) of the first build led to one fix pass. Decisions taken:
+
+1. **Response bound:** 4 MB, read in chunks, instead of 64 KB. GitHub echoes a whole issue or comment body and returns a file as base64, so 64 KB failed real successes (the issue existed but the step reported failure and a retry posted again). An overwrite whose existing file has no readable sha now fails with a clear message instead of sending a PUT without it.
+2. **Dedupe reserves the key** before the request, so runs that overlap wait for the first. The key is a SHA-256 over kind, connection, credential, repository and the author's key. A failed call is forgotten.
+3. **putFile limits:** always refuse a `.github` first segment; optional per-credential `AllowedBranches` and `AllowedPathPrefixes`; Repository and Branch take no bindings.
+4. **Coalescing default 0:** dispatch at once and return the run id; coalescing is opt-in. A per-step override can follow as a non-breaking minor.
+5. **Issue number and run id are text,** parsed and checked by the package, because an empty binding made Automate fail with a vague "Failed to resolve model" before the action ran.
+6. **Inputs and client payload are key/value rows,** using Automate's key/value editor (public on 17.5.1, 18.5.1 and 19.0.0-rc1). A bound value is always one value, so content cannot add or replace an input; duplicate names are refused. The payload is limited to GitHub's 10 top-level properties and is text values only in the first release.
+7. **Tokens are trimmed** and anything else not plain ASCII is a configuration error, never a raw exception from the header code.
+8. **Result URLs** must be plain https github.com, no user info or port, inside the repository the request named. The coalescing key uses the full SHA-256. Options have upper bounds. `BatchId` is null when the status is Sent.
+9. **Release workflow** refuses a tag with a prerelease suffix (stable only, D4). CI proves a normal demo build has no `LiveGateController`; the live-gate driver checks the credential name against the name rule.
+10. **Kept as is, with the reason:** `GitHubCredentialPart` stays public (the contract suites need it as a type argument). Fail-open of the save-time name guard stays (a changed Automate internal must not block every connection save), and is now pinned by a test that fails if the member disappears.
+
+Deferred (minor): serialise or retry concurrent `putFile` calls to one branch (a conflict returns a Validation error the author can retry); retry only 502, 503 and 504 for dispatches (a dropped connection can repeat a dispatch GitHub already accepted, rarely); allow spaces and non-ASCII in paths and refs; allow `_` in owner names (Enterprise Managed User logins, not confirmed from GitHub's docs); replace the two fixed real-time waits in tests with signals.

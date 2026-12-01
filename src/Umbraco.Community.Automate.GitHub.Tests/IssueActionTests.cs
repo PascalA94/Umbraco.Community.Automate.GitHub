@@ -157,7 +157,7 @@ public class IssueActionTests
     public async Task AddComment_Success_AndSameDedupeKeyReturnsExisting()
     {
         var rig = RigWithDedupe(new RecordingHandler((_, _) => Task.FromResult(RecordingHandler.Json(HttpStatusCode.Created, """{"id":99,"html_url":"https://github.com/PascalA94/sandbox/issues/12#issuecomment-99"}"""))));
-        var settings = new AddIssueCommentSettings { Repository = "PascalA94/sandbox", IssueNumber = 12, Body = "Hello", DedupeKey = "c1" };
+        var settings = new AddIssueCommentSettings { Repository = "PascalA94/sandbox", IssueNumber = "12", Body = "Hello", DedupeKey = "c1" };
 
         var first = Assert.IsType<CommentOutput>((await rig.RunAsync(Comment(rig), settings)).OutputData);
         var second = Assert.IsType<CommentOutput>((await rig.RunAsync(Comment(rig), settings)).OutputData);
@@ -176,7 +176,7 @@ public class IssueActionTests
     {
         var rig = RigWithDedupe(IssueHandler());
 
-        var result = await rig.RunAsync(Comment(rig), new AddIssueCommentSettings { Repository = "PascalA94/sandbox", IssueNumber = number, Body = body });
+        var result = await rig.RunAsync(Comment(rig), new AddIssueCommentSettings { Repository = "PascalA94/sandbox", IssueNumber = number.ToString(), Body = body });
 
         Assert.Equal(StepRunErrorCategory.Validation, result.ErrorCategory);
         Assert.Empty(rig.Handler.Requests);
@@ -195,21 +195,22 @@ public class IssueActionTests
     }
 
     [Fact]
-    public void DedupeCache_PrunesExpired_AndCapsItsSize()
+    public async Task DedupeCache_PrunesExpired_AndCapsItsSize()
     {
         var rig = new ClientRig(new RecordingHandler());
         var cache = new DedupeCache(rig.Time, Microsoft.Extensions.Options.Options.Create(rig.Options));
 
         for (var i = 0; i < DedupeCache.MaxEntries + 50; i++)
         {
-            cache.Remember($"k{i}", i);
+            await cache.RunOnceAsync($"k{i}", () => Task.FromResult(i));
         }
 
         Assert.True(cache.Count <= DedupeCache.MaxEntries);
 
         rig.Time.Advance(TimeSpan.FromMinutes(rig.Options.DedupeWindowMinutes + 1));
-        cache.Remember("fresh", 1);
+        await cache.RunOnceAsync("fresh", () => Task.FromResult(1));
         Assert.Equal(1, cache.Count);
-        Assert.False(cache.TryGet<int>("k1", out _));
+        var (_, duplicate) = await cache.RunOnceAsync("k1", () => Task.FromResult(1));
+        Assert.False(duplicate);
     }
 }

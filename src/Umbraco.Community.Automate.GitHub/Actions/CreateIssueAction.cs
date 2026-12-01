@@ -41,18 +41,17 @@ public sealed class CreateIssueAction : ActionBase<CreateIssueSettings, IssueOut
 
         using var scope = _scopes.CreateScope();
         var client = scope.ServiceProvider.GetRequiredService<IGitHubClient>();
-        var cache = scope.ServiceProvider.GetRequiredService<DedupeCache>();
-        var key = string.IsNullOrWhiteSpace(settings.DedupeKey) ? null : $"issue|{connectionId}|{repo.ToString().ToLowerInvariant()}|{settings.DedupeKey.Trim()}";
-
-        if (key is not null && cache.TryGet<IssueResult>(key, out var existing))
+        var key = DedupeCache.KeyOf("issue", connectionId.Value, connection.CredentialName, repo, null, settings.DedupeKey);
+        if (key is null && settings.DedupeKey is not null)
         {
-            context.LogInfo("A dedupe key matched a recent issue, so none was created.");
-            return Success(new IssueOutput { Number = existing.Number, Url = existing.Url, Duplicate = true });
+            context.LogInfo("The dedupe key is empty, so duplicates are not suppressed.");
         }
 
         try
         {
-            var created = await client.CreateIssueAsync(
+            // Before any cache lookup: a remembered key must not skip the credential or allow-list check.
+            client.Preflight(connection.CredentialName, repo);
+            Task<IssueResult> Create() => client.CreateIssueAsync(
                 connection.CredentialName,
                 repo,
                 settings.Title ?? string.Empty,
@@ -60,12 +59,20 @@ public sealed class CreateIssueAction : ActionBase<CreateIssueSettings, IssueOut
                 SplitList(settings.Labels),
                 SplitList(settings.Assignees),
                 cancellationToken);
-            if (key is not null)
+
+            if (key is null)
             {
-                cache.Remember(key, created);
+                var created = await Create();
+                return Success(new IssueOutput { Number = created.Number, Url = created.Url });
             }
 
-            return Success(new IssueOutput { Number = created.Number, Url = created.Url });
+            var (result, duplicate) = await scope.ServiceProvider.GetRequiredService<DedupeCache>().RunOnceAsync(key, Create);
+            if (duplicate)
+            {
+                context.LogInfo("A dedupe key matched a recent issue, so none was created.");
+            }
+
+            return Success(new IssueOutput { Number = result.Number, Url = result.Url, Duplicate = duplicate });
         }
         catch (GitHubException ex)
         {

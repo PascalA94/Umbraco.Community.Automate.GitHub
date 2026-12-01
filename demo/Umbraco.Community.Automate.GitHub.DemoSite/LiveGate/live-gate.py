@@ -54,16 +54,16 @@ check('connection test (Automate path) succeeds', True)
 
 # 1 dispatch workflow inline, then get the run
 before = runs_count('workflow_dispatch')
-r, s = run(c0, 'community.github.dispatchWorkflow', {'repository': REPO, 'workflow': 'sandbox.yml', 'ref': 'main', 'inputs': json.dumps({'note': f'live-{LINE}-{stamp}'})})
+r, s = run(c0, 'community.github.dispatchWorkflow', {'repository': REPO, 'workflow': 'sandbox.yml', 'ref': 'main', 'inputs': [{'key': 'note', 'value': f'live-{LINE}-{stamp}'}]})
 out = s.get('outputData') or {}
 check('dispatchWorkflow succeeds', s.get('status') == 'Completed', f"run={r['status']} step={s.get('status')} err={s.get('error')}")
 run_id = out.get('runId')
-check('dispatchWorkflow returns Sent with a run id and github.com url', out.get('status') == 'Sent' and run_id and str(out.get('runUrl','')).startswith('https://github.com/'), json.dumps({k: out.get(k) for k in ('status','runId')}))
+check('dispatchWorkflow returns Sent with a run id and github.com url', out.get('status') == 'Sent' and out.get('batchId') is None and run_id and str(out.get('runUrl','')).startswith('https://github.com/'), json.dumps({k: out.get(k) for k in ('status','runId')}))
 done = None
 for _ in range(30):
     time.sleep(3)
     try:
-        r2, s2 = run(c0, 'community.github.getWorkflowRun', {'repository': REPO, 'runId': run_id})
+        r2, s2 = run(c0, 'community.github.getWorkflowRun', {'repository': REPO, 'runId': str(run_id)})
     except Exception:
         # Read-only poll: a transient SQLite lock in the demo while Automate saves the previous run is not a package failure.
         continue
@@ -77,7 +77,7 @@ check('GitHub shows that run, with our input in its title', f'live-{LINE}-{stamp
 
 # 2 repository dispatch
 before_rd = runs_count('repository_dispatch')
-r, s = run(c0, 'community.github.repositoryDispatch', {'repository': REPO, 'eventType': 'automate-test', 'clientPayload': json.dumps({'live': LINE})})
+r, s = run(c0, 'community.github.repositoryDispatch', {'repository': REPO, 'eventType': 'automate-test', 'clientPayload': [{'key': 'live', 'value': LINE}]})
 check('repositoryDispatch succeeds (Sent)', (s.get('outputData') or {}).get('status') == 'Sent', f"err={s.get('error')}")
 time.sleep(8)
 check('GitHub started a repository_dispatch run', runs_count('repository_dispatch') == before_rd + 1, f'{before_rd} -> {runs_count("repository_dispatch")}')
@@ -93,7 +93,7 @@ n = o1.get('number')
 found = [i for i in json.loads(gh('issue', 'list', '-R', REPO, '--state', 'all', '--limit', '100', '--json', 'number,title') or '[]') if i['title'] == f'Live gate {LINE} {stamp}']
 check('GitHub has exactly one such issue', len(found) == 1, str(len(found)))
 ck = f'comment-{LINE}-{stamp}'
-cm = {'repository': REPO, 'issueNumber': n, 'body': 'Comment from the live gate.', 'dedupeKey': ck}
+cm = {'repository': REPO, 'issueNumber': str(n), 'body': 'Comment from the live gate.', 'dedupeKey': ck}
 r, c1 = run(c0, 'community.github.addIssueComment', cm)
 r, c2 = run(c0, 'community.github.addIssueComment', cm)
 p1, p2 = c1.get('outputData') or {}, c2.get('outputData') or {}
@@ -121,7 +121,7 @@ check('GitHub now has the second version', 'second' in decode(content), '')
 # 5 coalesced dispatch: three identical requests give one run
 c3 = conn('sandbox', coalesce=3, wait=10)
 before = runs_count('workflow_dispatch')
-coal = {'repository': REPO, 'workflow': 'sandbox.yml', 'ref': 'main', 'inputs': json.dumps({'note': f'coalesced-{LINE}-{stamp}'})}
+coal = {'repository': REPO, 'workflow': 'sandbox.yml', 'ref': 'main', 'inputs': [{'key': 'note', 'value': f'coalesced-{LINE}-{stamp}'}]}
 outs = [(run(c3, 'community.github.dispatchWorkflow', coal)[1].get('outputData') or {}) for _ in range(3)]
 check('coalesced: first Queued, the rest Joined, one batch id', outs[0].get('status') == 'Queued' and all(o.get('status') == 'Joined' for o in outs[1:]) and len({o.get('batchId') for o in outs}) == 1, ','.join(str(o.get('status')) for o in outs))
 time.sleep(12)
@@ -139,11 +139,13 @@ check('missing workflow: ConfigurationError (404)', s.get('status') == 'Failed' 
 r, s = run(c0, 'community.github.dispatchWorkflow', {'repository': REPO, 'workflow': 'sandbox.yml', 'ref': 'nosuchbranch'})
 check('missing ref: a clear failure', s.get('status') == 'Failed', f"{s.get('category')} {s.get('error')}")
 r, s = run(c0, 'community.github.dispatchWorkflow', {'repository': REPO, 'workflow': '../x', 'ref': 'main'})
+r, s = run(c0, 'community.github.putFile', {'repository': REPO, 'path': '.github/workflows/live-gate.yml', 'branch': 'main', 'content': 'x', 'commitMessage': 'must never be sent', 'overwrite': False})
+check('putFile under .github is refused: Validation, no request', s.get('status') == 'Failed' and s.get('category') == 'Validation', f"{s.get('status')} {s.get('category')}")
 check('bad workflow name: Validation', s.get('status') == 'Failed' and s.get('category') == 'Validation', f"{s.get('category')}")
 c_bad = conn('badtoken')
-r, s = run(c_bad, 'community.github.getWorkflowRun', {'repository': REPO, 'runId': 1})
+r, s = run(c_bad, 'community.github.getWorkflowRun', {'repository': REPO, 'runId': '1'})
 check('wrong token: Authentication, no leak', s.get('status') == 'Failed' and s.get('category') == 'Authentication' and 'FAKE000' not in json.dumps(r), f"{s.get('category')}")
-r, s = run(c0, 'community.github.getWorkflowRun', {'repository': REPO, 'runId': 1})
+r, s = run(c0, 'community.github.getWorkflowRun', {'repository': REPO, 'runId': '1'})
 check('unknown run id: ConfigurationError (404)', s.get('status') == 'Failed' and s.get('category') == 'ConfigurationError', f"{s.get('category')}")
 check('no stray runs from the negative cases', runs_count() == before, f'{before} -> {runs_count()}')
 

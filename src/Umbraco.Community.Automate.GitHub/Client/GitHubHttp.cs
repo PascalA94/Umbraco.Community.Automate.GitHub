@@ -13,8 +13,12 @@ internal sealed record GitHubResponse(HttpStatusCode Status, string Body, int? R
 /// <summary>The one place a request leaves the package: no redirects, headers first, a bounded body and a clock-driven timeout.</summary>
 internal static class GitHubHttp
 {
-    /// <summary>The most response bytes ever read. A hostile or misbehaving endpoint can stream forever.</summary>
-    public const int MaxBodyBytes = 65_536;
+    /// <summary>
+    /// The most response bytes ever read. The host is fixed (api.github.com), but a stream is still bounded. It must cover
+    /// the largest answer a success carries: GitHub echoes a whole issue or comment body (up to 64 K characters, several
+    /// bytes each) and the contents API returns a file of up to 1 MB as base64.
+    /// </summary>
+    public const int MaxBodyBytes = 4 * 1024 * 1024;
 
     // Automate's own non-redirecting client: private, loopback and link-local addresses are refused at connect time
     // and a 3xx is returned to us, never followed.
@@ -76,19 +80,19 @@ internal static class GitHubHttp
     private static async Task<string> ReadBoundedAsync(HttpContent content, CancellationToken cancellationToken)
     {
         await using var stream = await content.ReadAsStreamAsync(cancellationToken);
-        var buffer = new byte[MaxBodyBytes];
-        var total = 0;
-        while (total < MaxBodyBytes)
+        using var collected = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        while (collected.Length < MaxBodyBytes)
         {
-            var read = await stream.ReadAsync(buffer.AsMemory(total, MaxBodyBytes - total), cancellationToken);
+            var read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, MaxBodyBytes - collected.Length)), cancellationToken);
             if (read == 0)
             {
                 break;
             }
 
-            total += read;
+            collected.Write(chunk, 0, read);
         }
 
-        return Encoding.UTF8.GetString(buffer, 0, total);
+        return Encoding.UTF8.GetString(collected.GetBuffer(), 0, (int)collected.Length);
     }
 }

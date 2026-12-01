@@ -99,6 +99,17 @@ jobs:
       - name: Build
         run: dotnet build src/Umbraco.Community.Automate.GitHub.slnx -c Release --no-restore "-p:AutomateMajor=$LINE" -p:AutomateFloat=${{ matrix.leg == 'latest' }}
 
+      # The live-gate controller drives real GitHub calls from the demo site, so it must exist only in a build made with
+      # -p:DemoLive=true. The check looks for the type name in the ordinary build's assembly.
+      - name: A normal demo build has no live-gate controller
+        run: |
+          set -euo pipefail
+          dll="$(find demo -path '*/bin/Release/*' -name 'Umbraco.Community.Automate.GitHub.DemoSite.dll' | head -1)"
+          test -n "$dll" || { echo "The demo assembly was not built" >&2; exit 1; }
+          if grep -aq LiveGateController "$dll"; then
+            echo "$dll contains LiveGateController: it must be compiled only with -p:DemoLive=true" >&2; exit 1
+          fi
+
       # Unit and integration tests (SQLite). SQL Server and e2e run in release-checks.yml.
       - name: Test
         run: dotnet test src/Umbraco.Community.Automate.GitHub.slnx -c Release --no-build "-p:AutomateMajor=$LINE" -p:AutomateFloat=${{ matrix.leg == 'latest' }} --logger "trx;LogFileName=results.trx"

@@ -47,6 +47,9 @@ public class ArchitectureTests
     public void OnlyTheClient_CallsTryGet()
     {
         var tryGet = typeof(GitHubCredentialStore).GetMethod(nameof(GitHubCredentialStore.TryGet))!;
+
+        // A call through the interface (callvirt on ICredentialStore<T>) is a call to the store too.
+        var interfaceTryGet = typeof(ICredentialStore<GitHubCredentialPart>).GetMethod(nameof(ICredentialStore<GitHubCredentialPart>.TryGet))!;
         var allowed = new[] { typeof(GitHubClient) };
         var callers = new HashSet<string>(StringComparer.Ordinal);
 
@@ -54,7 +57,7 @@ public class ArchitectureTests
         {
             foreach (var method in type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Cast<MethodBase>().Concat(type.GetConstructors(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)))
             {
-                if (CalledMethods(method).Any(called => called == tryGet))
+                if (CalledMethods(method).Any(called => called == tryGet || called == interfaceTryGet))
                 {
                     callers.Add(Root(type).FullName!);
                 }

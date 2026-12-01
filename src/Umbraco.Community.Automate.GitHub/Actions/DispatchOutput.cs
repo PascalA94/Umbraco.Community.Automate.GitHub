@@ -8,8 +8,8 @@ public sealed class DispatchOutput
     [Description("Sent (dispatched now), Queued (first request of a window) or Joined (added to a window already open). Queued and Joined mean the workflow is dispatched once when the connection's window closes.")]
     public string Status { get; set; } = string.Empty;
 
-    [Description("The same value for every request that is merged into one dispatch.")]
-    public Guid BatchId { get; set; }
+    [Description("The same value for every request that is merged into one dispatch. Not set when Status is Sent.")]
+    public Guid? BatchId { get; set; }
 
     [Description("The workflow run id, when GitHub returns one. Only set when Status is Sent.")]
     public long? RunId { get; set; }

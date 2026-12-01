@@ -64,12 +64,12 @@ public class LeakTests
         var scopes = rig.Scopes;
         return action switch
         {
-            "dispatchWorkflow" or "dispatchWorkflow-coalesced" => rig.RunAsync(new DispatchWorkflowAction(infra, scopes), new DispatchWorkflowSettings { Repository = repo, Workflow = "sandbox.yml", Ref = "main", Inputs = """{"note":"x"}""" }),
-            "repositoryDispatch" => rig.RunAsync(new RepositoryDispatchAction(infra, scopes), new RepositoryDispatchSettings { Repository = repo, EventType = "automate-test", ClientPayload = "{}" }),
+            "dispatchWorkflow" or "dispatchWorkflow-coalesced" => rig.RunAsync(new DispatchWorkflowAction(infra, scopes), new DispatchWorkflowSettings { Repository = repo, Workflow = "sandbox.yml", Ref = "main", Inputs = [new() { Key = "note", Value = "x" }] }),
+            "repositoryDispatch" => rig.RunAsync(new RepositoryDispatchAction(infra, scopes), new RepositoryDispatchSettings { Repository = repo, EventType = "automate-test", ClientPayload = [] }),
             "createIssue" => rig.RunAsync(new CreateIssueAction(infra, scopes), new CreateIssueSettings { Repository = repo, Title = "t", Body = "b", DedupeKey = "k" }),
-            "addComment" => rig.RunAsync(new AddIssueCommentAction(infra, scopes), new AddIssueCommentSettings { Repository = repo, IssueNumber = 1, Body = "c" }),
+            "addComment" => rig.RunAsync(new AddIssueCommentAction(infra, scopes), new AddIssueCommentSettings { Repository = repo, IssueNumber = "1", Body = "c" }),
             "putFile" => rig.RunAsync(new PutFileAction(infra, scopes), new PutFileSettings { Repository = repo, Path = "a.md", Content = "x", CommitMessage = "m", Overwrite = true }),
-            _ => rig.RunAsync(new GetWorkflowRunAction(infra, scopes), new GetWorkflowRunSettings { Repository = repo, RunId = 1 }),
+            _ => rig.RunAsync(new GetWorkflowRunAction(infra, scopes), new GetWorkflowRunSettings { Repository = repo, RunId = "1" }),
         };
     }
 
@@ -147,11 +147,11 @@ public class LeakTests
         return action switch
         {
             "dispatchWorkflow" or "dispatchWorkflow-coalesced" => rig.RunAsync(new DispatchWorkflowAction(infra, scopes), new DispatchWorkflowSettings { Repository = repo, Workflow = "sandbox.yml", Ref = "main" }),
-            "repositoryDispatch" => rig.RunAsync(new RepositoryDispatchAction(infra, scopes), new RepositoryDispatchSettings { Repository = repo, EventType = "e", ClientPayload = "{}" }),
+            "repositoryDispatch" => rig.RunAsync(new RepositoryDispatchAction(infra, scopes), new RepositoryDispatchSettings { Repository = repo, EventType = "e", ClientPayload = [] }),
             "createIssue" => rig.RunAsync(new CreateIssueAction(infra, scopes), new CreateIssueSettings { Repository = repo, Title = "t" }),
-            "addComment" => rig.RunAsync(new AddIssueCommentAction(infra, scopes), new AddIssueCommentSettings { Repository = repo, IssueNumber = 1, Body = "c" }),
+            "addComment" => rig.RunAsync(new AddIssueCommentAction(infra, scopes), new AddIssueCommentSettings { Repository = repo, IssueNumber = "1", Body = "c" }),
             "putFile" => rig.RunAsync(new PutFileAction(infra, scopes), new PutFileSettings { Repository = repo, Path = "a.md", Content = "x", CommitMessage = "m" }),
-            _ => rig.RunAsync(new GetWorkflowRunAction(infra, scopes), new GetWorkflowRunSettings { Repository = repo, RunId = 1 }),
+            _ => rig.RunAsync(new GetWorkflowRunAction(infra, scopes), new GetWorkflowRunSettings { Repository = repo, RunId = "1" }),
         };
     }
 

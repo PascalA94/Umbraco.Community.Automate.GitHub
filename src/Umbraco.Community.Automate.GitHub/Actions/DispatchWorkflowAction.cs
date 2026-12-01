@@ -50,7 +50,7 @@ public sealed class DispatchWorkflowAction : ActionBase<DispatchWorkflowSettings
 
         try
         {
-            var inputs = InputRules.ParseInputs(settings.Inputs);
+            var inputs = InputRules.InputsFromRows(settings.Inputs);
 
             // Everything that can be checked without a request is checked now, so a bad credential, a repository that
             // is not allowed or a bad input fails here and not minutes later in a log nobody reads.
@@ -61,7 +61,7 @@ public sealed class DispatchWorkflowAction : ActionBase<DispatchWorkflowSettings
             if (coalesceSeconds == 0)
             {
                 var sent = await client.DispatchWorkflowAsync(name, repo, workflow, gitRef, inputs, cancellationToken);
-                return Success(new DispatchOutput { Status = BatchStatus.Sent, BatchId = Guid.NewGuid(), RunId = sent.RunId, RunUrl = sent.RunUrl });
+                return Success(new DispatchOutput { Status = BatchStatus.Sent, RunId = sent.RunId, RunUrl = sent.RunUrl });
             }
 
             var settingsForWindow = new CoalesceSettings(coalesceSeconds, Math.Clamp(connection.MaxWaitSeconds, 1, 3600));

@@ -56,7 +56,7 @@ internal sealed partial class GitHubClient(
             using (root)
             {
                 long? id = root.RootElement.ValueKind == JsonValueKind.Object && root.RootElement.TryGetProperty("workflow_run_id", out var run) && run.TryGetInt64(out var value) && value > 0 ? value : null;
-                return new DispatchResult(id, SafeUrl(root, "html_url"));
+                return new DispatchResult(id, SafeUrl(root, "html_url", repo));
             }
         }
 
@@ -104,7 +104,7 @@ internal sealed partial class GitHubClient(
                 throw new GitHubException(StepRunErrorCategory.InvalidResponse, "GitHub's answer was not understood.");
             }
 
-            return new IssueResult(n, SafeUrl(root, "html_url"));
+            return new IssueResult(n, SafeUrl(root, "html_url", repo));
         }
     }
 
@@ -123,7 +123,7 @@ internal sealed partial class GitHubClient(
                 throw new GitHubException(StepRunErrorCategory.InvalidResponse, "GitHub's answer was not understood.");
             }
 
-            return new CommentResult(value, SafeUrl(root, "html_url"));
+            return new CommentResult(value, SafeUrl(root, "html_url", repo));
         }
     }
 
@@ -136,20 +136,27 @@ internal sealed partial class GitHubClient(
         Require(bytes.Length <= options.Value.MaxFileBytes, $"The file is larger than the {options.Value.MaxFileBytes} byte limit.");
         Require(!string.IsNullOrWhiteSpace(commitMessage) && commitMessage.Length <= 1000, "The commit message is required and at most 1000 characters.");
 
+        var branches = ReadOptionalList(credentialName, GitHubCredentialPart.AllowedBranches);
+        if (branches.Count > 0 && !branches.Contains(branch, StringComparer.Ordinal))
+        {
+            throw new GitHubException(StepRunErrorCategory.ConfigurationError, "This credential does not allow writing to that branch.");
+        }
+
+        var prefixes = ReadOptionalList(credentialName, GitHubCredentialPart.AllowedPathPrefixes);
+        if (prefixes.Count > 0 && !prefixes.Any(prefix => normalised.StartsWith(prefix.Trim('/') + "/", StringComparison.Ordinal)))
+        {
+            throw new GitHubException(StepRunErrorCategory.ConfigurationError, "This credential does not allow writing to that path.");
+        }
+
         var url = $"/repos/{repo}/contents/{string.Join('/', normalised.Split('/').Select(Uri.EscapeDataString))}";
         string? sha = null;
         if (overwrite)
         {
             var existing = await SendAsync(HttpMethod.Get, $"{url}?ref={Uri.EscapeDataString(branch)}", token, null, "get-file", cancellationToken, allowNotFound: true);
-            if (existing.IsSuccess && TryParse(existing.Body, out var current))
+            if (existing.IsSuccess)
             {
-                using (current)
-                {
-                    if (current.RootElement.ValueKind == JsonValueKind.Object && current.RootElement.TryGetProperty("sha", out var s) && s.GetString() is { } text && Sha().IsMatch(text))
-                    {
-                        sha = text;
-                    }
-                }
+                // The file exists, so a PUT without its sha is certain to fail with a misleading message: stop here instead.
+                Require(TryReadSha(existing.Body, out sha), "GitHub's answer about the existing file was not understood. The path may be a folder.", StepRunErrorCategory.InvalidResponse);
             }
         }
 
@@ -181,7 +188,7 @@ internal sealed partial class GitHubClient(
             string? fileUrl = null;
             if (root.RootElement.ValueKind == JsonValueKind.Object && root.RootElement.TryGetProperty("content", out var file) && file.ValueKind == JsonValueKind.Object)
             {
-                fileUrl = SafeUrlOf(file, "html_url");
+                fileUrl = SafeUrlOf(file, "html_url", repo);
             }
 
             return new FileResult(commit, fileUrl);
@@ -198,7 +205,7 @@ internal sealed partial class GitHubClient(
         using (root)
         {
             var status = Word(root, "status", RunStatuses) ?? "unknown";
-            return new RunResult(status, Word(root, "conclusion", RunConclusions), SafeUrl(root, "html_url"));
+            return new RunResult(status, Word(root, "conclusion", RunConclusions), SafeUrl(root, "html_url", repo));
         }
     }
 
@@ -237,8 +244,22 @@ internal sealed partial class GitHubClient(
             throw new GitHubException(StepRunErrorCategory.ConfigurationError, Scrubber.Scrub(tokenError ?? "The credential has no token.", token));
         }
 
+        // A pasted or file-mounted secret often ends in a newline. Trim it, and refuse anything else that is not a plain
+        // token, so a bad value is a clear configuration error and never a raw exception from the header code.
+        token = token.Trim();
+        if (!token.All(c => c > ' ' && c < 127))
+        {
+            throw new GitHubException(StepRunErrorCategory.ConfigurationError, "The configured token contains a space, a line break or a character that is not plain ASCII.");
+        }
+
         return token;
     }
+
+    /// <summary>Reads an optional comma-separated credential setting. Unset gives an empty list, meaning no extra limit.</summary>
+    private IReadOnlyList<string> ReadOptionalList(string credentialName, GitHubCredentialPart part) =>
+        store.TryGet(credentialName, part, out var text, out _) && !string.IsNullOrWhiteSpace(text)
+            ? text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            : [];
 
     private Task<GitHubResponse> SendJsonAsync(HttpMethod method, string path, string token, string json, string operation, CancellationToken cancellationToken) =>
         SendAsync(method, path, token, json, operation, cancellationToken);
@@ -275,6 +296,25 @@ internal sealed partial class GitHubClient(
         }
     }
 
+    private static bool TryReadSha(string? json, out string? sha)
+    {
+        sha = null;
+        if (!TryParse(json, out var document))
+        {
+            return false;
+        }
+
+        using (document)
+        {
+            if (document.RootElement.ValueKind == JsonValueKind.Object && document.RootElement.TryGetProperty("sha", out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { } text && Sha().IsMatch(text))
+            {
+                sha = text;
+            }
+        }
+
+        return sha is not null;
+    }
+
     private static bool TryParse(string? json, out JsonDocument document)
     {
         document = null!;
@@ -300,10 +340,13 @@ internal sealed partial class GitHubClient(
             ? text
             : null;
 
-    private static string? SafeUrl(JsonDocument root, string name) => root.RootElement.ValueKind == JsonValueKind.Object ? SafeUrlOf(root.RootElement, name) : null;
+    private static string? SafeUrl(JsonDocument root, string name, RepositoryRef repo) => root.RootElement.ValueKind == JsonValueKind.Object ? SafeUrlOf(root.RootElement, name, repo) : null;
 
-    /// <summary>Takes a URL only when it is an https github.com address of sensible shape.</summary>
-    private static string? SafeUrlOf(JsonElement element, string name)
+    /// <summary>
+    /// Takes a URL only when it is a plain https address on github.com (no user info, no port) inside the repository the
+    /// request was for, so a hostile or odd answer cannot put another address into step output.
+    /// </summary>
+    private static string? SafeUrlOf(JsonElement element, string name, RepositoryRef repo)
     {
         if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: > 0 and <= 512 } text)
         {
@@ -314,6 +357,9 @@ internal sealed partial class GitHubClient(
             && Uri.TryCreate(text, UriKind.Absolute, out var uri)
             && uri.Scheme == Uri.UriSchemeHttps
             && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrEmpty(uri.UserInfo)
+            && uri.IsDefaultPort
+            && uri.AbsolutePath.StartsWith($"/{repo}/", StringComparison.OrdinalIgnoreCase)
             ? uri.AbsoluteUri
             : null;
     }

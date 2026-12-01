@@ -14,4 +14,10 @@ public enum GitHubCredentialPart
 
     /// <summary>The secret GitHub signs webhook deliveries with (used from the webhook milestone).</summary>
     WebhookSecret,
+
+    /// <summary>Optional comma-separated branch names the create-or-update-file action may commit to. Unset means any branch.</summary>
+    AllowedBranches,
+
+    /// <summary>Optional comma-separated folder prefixes (for example <c>content/</c>) the create-or-update-file action may write under. Unset means any path.</summary>
+    AllowedPathPrefixes,
 }

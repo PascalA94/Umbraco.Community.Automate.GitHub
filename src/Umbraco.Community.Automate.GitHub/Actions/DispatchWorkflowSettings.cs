@@ -1,3 +1,4 @@
+using Umbraco.Automate.Core.Actions.BuiltIn;
 using Umbraco.Automate.Core.Settings;
 
 namespace Umbraco.Community.Automate.GitHub.Actions;
@@ -14,6 +15,6 @@ public sealed class DispatchWorkflowSettings
     [Field(Label = "Ref", Description = "The branch or tag to run the workflow on.", SupportsBindings = true, SortOrder = 3)]
     public string Ref { get; set; } = "main";
 
-    [Field(Label = "Inputs (JSON object)", Description = "Optional workflow inputs as a JSON object, for example {\"environment\":\"staging\"}. Values are sent as text. At most 25 inputs.", SupportsBindings = true, SortOrder = 4)]
-    public string? Inputs { get; set; }
+    [Field(Label = "Inputs", Description = "Optional workflow inputs, one row per input: the name the workflow declares and its value. Values are sent as text and may use bindings. At most 25 inputs.", SupportsBindings = true, SortOrder = 4, EditorUiAlias = "UmbracoAutomate.PropertyEditorUi.KeyValueEditor")]
+    public List<HttpRequestKeyValue> Inputs { get; set; } = [];
 }

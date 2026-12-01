@@ -14,6 +14,6 @@ internal static class DispatchKey
     public static CoalesceKey ForRepositoryDispatch(Guid connectionId, RepositoryRef repo, string eventType, string payloadJson) =>
         new(connectionId, $"dispatch:{repo.ToString().ToLowerInvariant()}:{eventType}:{Hash(payloadJson)}");
 
-    // A short digest keeps the key small and keeps payload text out of the map and out of any log.
-    private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..16];
+    // The full digest: a truncated one could, in theory, merge two different payloads. It also keeps payload text out of the map and any log.
+    private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

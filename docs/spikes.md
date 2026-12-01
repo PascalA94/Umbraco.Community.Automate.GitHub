@@ -56,3 +56,7 @@ Findings:
 - Not exercised live (covered by fixtures only): rate-limit responses (429 and secondary-limit 403), a 5xx from GitHub and a network failure.
 - The 19 line is built and unit-tested on the 19 release candidate; its live gate is run in plan Task 15 once the 19 line is released.
 
+
+## Live gate after the review fixes (2026-12-01)
+
+The same gate, with the new settings shapes (key/value rows, run id and issue number as text) and two more checks (a `Sent` dispatch has no batch id; a `.github` path is refused with no request): **27 of 27 on Umbraco 17.8.2 and 27 of 27 on 18.3.2**, each checked on GitHub itself. Moving the demo between lines needs a fresh demo database (the SQLite file cannot be downgraded).

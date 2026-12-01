@@ -13,7 +13,7 @@ public class GetRunActionTests
     {
         var rig = new ActionRig(new RecordingHandler((_, _) => Task.FromResult(RecordingHandler.Json(HttpStatusCode.OK, """{"status":"completed","conclusion":"success","html_url":"https://github.com/PascalA94/sandbox/actions/runs/7"}"""))));
 
-        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = 7 });
+        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = "7" });
 
         Assert.Equal(ActionResultStatus.Success, result.Status);
         var output = Assert.IsType<WorkflowRunOutput>(result.OutputData);
@@ -29,7 +29,7 @@ public class GetRunActionTests
     {
         var rig = new ActionRig(new RecordingHandler((_, _) => Task.FromResult(RecordingHandler.Json(HttpStatusCode.OK, """{"status":"in_progress","conclusion":null,"html_url":"https://github.com/PascalA94/sandbox/actions/runs/7"}"""))));
 
-        var output = Assert.IsType<WorkflowRunOutput>((await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = 7 })).OutputData);
+        var output = Assert.IsType<WorkflowRunOutput>((await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = "7" })).OutputData);
 
         Assert.False(output.Completed);
         Assert.Null(output.Conclusion);
@@ -40,7 +40,7 @@ public class GetRunActionTests
     {
         var rig = new ActionRig();
 
-        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "someone/else", RunId = 7 });
+        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "someone/else", RunId = "7" });
 
         Assert.Equal(StepRunErrorCategory.ConfigurationError, result.ErrorCategory);
         Assert.Empty(rig.Handler.Requests);
@@ -53,7 +53,7 @@ public class GetRunActionTests
     {
         var rig = new ActionRig();
 
-        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = runId });
+        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = runId.ToString() });
 
         Assert.Equal(StepRunErrorCategory.Validation, result.ErrorCategory);
         Assert.Empty(rig.Handler.Requests);
@@ -64,7 +64,7 @@ public class GetRunActionTests
     {
         var rig = new ActionRig(new RecordingHandler((_, _) => Task.FromResult(RecordingHandler.Json(HttpStatusCode.NotFound, "{}"))));
 
-        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = 7 });
+        var result = await rig.RunAsync(Action(rig), new GetWorkflowRunSettings { Repository = "PascalA94/sandbox", RunId = "7" });
 
         Assert.Equal(StepRunErrorCategory.ConfigurationError, result.ErrorCategory);
     }
