@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Actions.BuiltIn;
 using Umbraco.Community.Automate.GitHub.Configuration;
 
 namespace Umbraco.Community.Automate.GitHub.Client;
@@ -21,6 +22,9 @@ internal static partial class InputRules
 
     [GeneratedRegex(@"^[A-Za-z0-9._:-]{1,100}\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
     private static partial Regex EventType();
+
+    /// <summary>GitHub's limit on the top-level properties of a repository dispatch client payload.</summary>
+    public const int MaxPayloadProperties = 10;
 
     public static void WorkflowDispatch(string? workflow, string? gitRef, IReadOnlyDictionary<string, string> inputs, GitHubOptions options)
     {
@@ -51,42 +55,46 @@ internal static partial class InputRules
             throw new GitHubException(StepRunErrorCategory.Validation, "The client payload must be a JSON object.");
         }
 
+        if (document.RootElement.EnumerateObject().Count() > MaxPayloadProperties)
+        {
+            document.Dispose();
+            throw new GitHubException(StepRunErrorCategory.Validation, $"GitHub allows at most {MaxPayloadProperties} top-level client payload properties.");
+        }
+
         return document;
     }
 
     /// <summary>
-    /// Reads the "Inputs" field of the dispatch action: a JSON object whose values are strings, numbers, booleans or null
-    /// (sent as text). Nested objects and arrays are refused.
+    /// Turns the rows of the key/value editor into workflow inputs. Each value is one value however it was bound, so content
+    /// can never add or replace an input; a duplicate or badly named key is refused.
     /// </summary>
-    public static Dictionary<string, string> ParseInputs(string? json)
+    public static Dictionary<string, string> InputsFromRows(IEnumerable<HttpRequestKeyValue>? rows)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (string.IsNullOrWhiteSpace(json))
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows ?? [])
         {
-            return result;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            Require(document.RootElement.ValueKind == JsonValueKind.Object, "The inputs must be a JSON object such as {\"note\":\"text\"}.");
-            foreach (var property in document.RootElement.EnumerateObject())
-            {
-                result[property.Name] = property.Value.ValueKind switch
-                {
-                    JsonValueKind.String => property.Value.GetString() ?? string.Empty,
-                    JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => property.Value.GetRawText(),
-                    JsonValueKind.Null => string.Empty,
-                    _ => throw new GitHubException(StepRunErrorCategory.Validation, "Each input must be text, a number or true or false. Nested objects and lists are not allowed."),
-                };
-            }
-        }
-        catch (JsonException)
-        {
-            throw new GitHubException(StepRunErrorCategory.Validation, "The inputs are not valid JSON.");
+            var key = (row.Key ?? string.Empty).Trim();
+            Require(InputName().IsMatch(key), "A name may use only letters, digits, underscore and hyphen.");
+            Require(seen.Add(key), "Each name may appear only once.");
+            result[key] = row.Value ?? string.Empty;
         }
 
         return result;
+    }
+
+    /// <summary>Builds the client payload JSON object from key/value rows. Every value is text.</summary>
+    public static string PayloadFromRows(IEnumerable<HttpRequestKeyValue>? rows) => JsonSerializer.Serialize(InputsFromRows(rows));
+
+    /// <summary>Reads a whole number written as text (a bound field can arrive empty), or fails with a fixed message.</summary>
+    public static long PositiveNumber(string? text, long max, string what)
+    {
+        if (!long.TryParse(text?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value) || value < 1 || value > max)
+        {
+            throw new GitHubException(StepRunErrorCategory.Validation, $"{what} must be a positive whole number.");
+        }
+
+        return value;
     }
 
     private static void Require(bool ok, string message)

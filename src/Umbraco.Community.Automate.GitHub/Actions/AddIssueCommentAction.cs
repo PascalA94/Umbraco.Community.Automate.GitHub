@@ -41,24 +41,32 @@ public sealed class AddIssueCommentAction : ActionBase<AddIssueCommentSettings, 
 
         using var scope = _scopes.CreateScope();
         var client = scope.ServiceProvider.GetRequiredService<IGitHubClient>();
-        var cache = scope.ServiceProvider.GetRequiredService<DedupeCache>();
-        var key = string.IsNullOrWhiteSpace(settings.DedupeKey) ? null : $"comment|{connectionId}|{repo.ToString().ToLowerInvariant()}|{settings.IssueNumber}|{settings.DedupeKey.Trim()}";
-
-        if (key is not null && cache.TryGet<CommentResult>(key, out var existing))
-        {
-            context.LogInfo("A dedupe key matched a recent comment, so none was posted.");
-            return Success(new CommentOutput { CommentId = existing.Id, Url = existing.Url, Duplicate = true });
-        }
-
         try
         {
-            var posted = await client.AddCommentAsync(connection.CredentialName, repo, settings.IssueNumber, settings.Body ?? string.Empty, cancellationToken);
-            if (key is not null)
+            var issueNumber = (int)InputRules.PositiveNumber(settings.IssueNumber, int.MaxValue, "The issue number");
+            var key = DedupeCache.KeyOf("comment", connectionId.Value, connection.CredentialName, repo, issueNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), settings.DedupeKey);
+            if (key is null && settings.DedupeKey is not null)
             {
-                cache.Remember(key, posted);
+                context.LogInfo("The dedupe key is empty, so duplicates are not suppressed.");
             }
 
-            return Success(new CommentOutput { CommentId = posted.Id, Url = posted.Url });
+            // Before any cache lookup: a remembered key must not skip the credential or allow-list check.
+            client.Preflight(connection.CredentialName, repo);
+            Task<CommentResult> Post() => client.AddCommentAsync(connection.CredentialName, repo, issueNumber, settings.Body ?? string.Empty, cancellationToken);
+
+            if (key is null)
+            {
+                var posted = await Post();
+                return Success(new CommentOutput { CommentId = posted.Id, Url = posted.Url });
+            }
+
+            var (result, duplicate) = await scope.ServiceProvider.GetRequiredService<DedupeCache>().RunOnceAsync(key, Post);
+            if (duplicate)
+            {
+                context.LogInfo("A dedupe key matched a recent comment, so none was posted.");
+            }
+
+            return Success(new CommentOutput { CommentId = result.Id, Url = result.Url, Duplicate = duplicate });
         }
         catch (GitHubException ex)
         {

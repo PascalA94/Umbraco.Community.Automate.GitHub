@@ -18,13 +18,13 @@ public sealed class GitHubConnectionSettings
         SortOrder = 1)]
     public string CredentialName { get; set; } = string.Empty;
 
-    /// <summary>How long after the last dispatch request the workflow is dispatched, in seconds. 0 dispatches at once.</summary>
+    /// <summary>How long after the last dispatch request the workflow is dispatched, in seconds. 0 (the default) dispatches at once.</summary>
     [Field(
         Label = "Coalesce seconds",
-        Description = "For the two dispatch actions only. Wait this long after the last identical request, so a bulk publish dispatches once. 0 to 600; 0 dispatches every request at once and returns the run id.",
+        Description = "For the two dispatch actions only. 0 (the default) dispatches every request at once and returns the run id. Above 0, wait this long after the last identical request, so a bulk publish dispatches once: only requests with exactly the same inputs merge, there is no run id, and a failure after the step has finished appears only in the application log. 0 to 600.",
         SupportsBindings = false,
         SortOrder = 2)]
-    public int CoalesceSeconds { get; set; } = 60;
+    public int CoalesceSeconds { get; set; }
 
     /// <summary>The longest a burst can delay a dispatch, in seconds.</summary>
     [Field(

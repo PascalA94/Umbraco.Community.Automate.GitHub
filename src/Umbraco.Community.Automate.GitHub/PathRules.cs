@@ -12,7 +12,9 @@ internal static partial class PathRules
 
     /// <summary>
     /// Accepts a relative path of plain segments (letters, digits, dot, underscore, hyphen) separated by single slashes.
-    /// Rejects an empty path, a leading or trailing slash, <c>.</c> and <c>..</c> segments, and any <c>.git</c> segment.
+    /// Rejects an empty path, a leading or trailing slash, <c>.</c> and <c>..</c> segments, any <c>.git</c> segment, and a
+    /// first segment of <c>.github</c>: a file there (a workflow, CODEOWNERS) changes what runs with the repository's secrets,
+    /// so content from Umbraco must never reach it.
     /// </summary>
     public static bool TryNormalise(string? path, out string normalised)
     {
@@ -23,6 +25,11 @@ internal static partial class PathRules
         }
 
         var segments = path.Split('/');
+        if (segments[0].Equals(".github", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
         foreach (var segment in segments)
         {
             if (!SegmentPattern().IsMatch(segment) || segment is "." or ".." || segment.Equals(".git", StringComparison.OrdinalIgnoreCase))

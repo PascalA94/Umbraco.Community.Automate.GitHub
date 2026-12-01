@@ -15,18 +15,18 @@ public sealed class GitHubOptions
     private int _maxPayloadBytes = 65_536;
     private int _dedupeWindowMinutes = 10;
 
-    /// <summary>The outbound request timeout in seconds. Values below 1 are raised to 1.</summary>
-    public int TimeoutSeconds { get => _timeoutSeconds; set => _timeoutSeconds = Math.Max(1, value); }
+    /// <summary>The outbound request timeout in seconds. Values are kept between 1 and 300.</summary>
+    public int TimeoutSeconds { get => _timeoutSeconds; set => _timeoutSeconds = Math.Clamp(value, 1, 300); }
 
-    /// <summary>The largest file content, in bytes, the create-or-update-file action sends. Values below 1 are raised to 1.</summary>
-    public int MaxFileBytes { get => _maxFileBytes; set => _maxFileBytes = Math.Max(1, value); }
+    /// <summary>The largest file content, in bytes, the create-or-update-file action sends. Values are kept between 1 and 10 MB.</summary>
+    public int MaxFileBytes { get => _maxFileBytes; set => _maxFileBytes = Math.Clamp(value, 1, 10_485_760); }
 
-    /// <summary>The most workflow inputs one dispatch carries (GitHub allows 25). Values below 1 are raised to 1.</summary>
-    public int MaxDispatchInputs { get => _maxDispatchInputs; set => _maxDispatchInputs = Math.Max(1, value); }
+    /// <summary>The most workflow inputs one dispatch carries (GitHub allows 25). Values are kept between 1 and 25.</summary>
+    public int MaxDispatchInputs { get => _maxDispatchInputs; set => _maxDispatchInputs = Math.Clamp(value, 1, 25); }
 
-    /// <summary>The largest repository-dispatch client payload, in bytes. Values below 1 are raised to 1.</summary>
-    public int MaxPayloadBytes { get => _maxPayloadBytes; set => _maxPayloadBytes = Math.Max(1, value); }
+    /// <summary>The largest repository-dispatch client payload, in bytes. Values are kept between 1 and 65,535 (GitHub's limit).</summary>
+    public int MaxPayloadBytes { get => _maxPayloadBytes; set => _maxPayloadBytes = Math.Clamp(value, 1, 65_535); }
 
-    /// <summary>How long a dedupe key suppresses a repeat issue or comment, in minutes. Values below 1 are raised to 1.</summary>
-    public int DedupeWindowMinutes { get => _dedupeWindowMinutes; set => _dedupeWindowMinutes = Math.Max(1, value); }
+    /// <summary>How long a dedupe key suppresses a repeat issue or comment, in minutes. Values are kept between 1 and 1,440.</summary>
+    public int DedupeWindowMinutes { get => _dedupeWindowMinutes; set => _dedupeWindowMinutes = Math.Clamp(value, 1, 1_440); }
 }

@@ -107,18 +107,19 @@ Connection: `community.github.token` ("GitHub (fine-grained token)"): credential
 
 | Alias | Action | Core inputs | Outputs |
 |---|---|---|---|
-| `community.github.dispatchWorkflow` | Dispatch workflow | repo, workflow file or id, ref, inputs map (GitHub's input limits apply) | status, run id and URL if available (S2) |
-| `community.github.repositoryDispatch` | Send repository dispatch | repo, event type, client payload (size capped) | status |
+| `community.github.dispatchWorkflow` | Dispatch workflow | repo, workflow file or id, ref, inputs as key/value rows (GitHub's input limits apply) | status, batch id (queued or joined only), run id and URL (set when the connection's window is 0) |
+| `community.github.repositoryDispatch` | Send repository dispatch | repo, event type, client payload as key/value rows (at most 10 properties, size capped) | status, batch id (queued or joined only) |
 | `community.github.createIssue` | Create issue | repo, title, body (text or markdown), labels, assignees | issue number, URL |
-| `community.github.addIssueComment` | Add issue comment | repo, issue number, body | comment URL |
-| `community.github.putFile` | Create or update file | repo, path, branch, content, commit message, mode (create only or overwrite) | commit SHA, file URL |
-| `community.github.getWorkflowRun` | Get workflow run | repo, run id | status, conclusion, URL |
+| `community.github.addIssueComment` | Add issue comment | repo, issue number (text, parsed by the package), body | comment id, URL, duplicate |
+| `community.github.putFile` | Create or update file | repo, path, branch (repository and branch take no bindings), content, commit message, mode (create only or overwrite) | commit SHA, file URL |
+| `community.github.getWorkflowRun` | Get workflow run | repo, run id (text, parsed by the package) | status, conclusion, completed, URL |
 
 Rules that apply to every action:
-- **Coalescing** for the two dispatch actions: a bulk publish produces one dispatch, keyed by connection and target, as in Deploy Hooks (a pending batch lost to a crash is accepted and documented).
-- **Dedupe** for create issue and comment: optional `dedupeKey`, in-memory and best effort (C6).
+- **Coalescing** for the two dispatch actions is opt-in on the connection (default 0: dispatch at once and return the run id). With a window, identical requests produce one dispatch, keyed by connection and target as in Deploy Hooks; only requests with exactly the same inputs merge, and a pending batch lost to a crash is accepted and documented.
+- **Dedupe** for create issue and comment: optional `dedupeKey`, in-memory and best effort (C6). The key is reserved before the request, so runs that overlap wait for the first; a failed call is forgotten so a retry can post. The credential and allow-list are checked before any lookup.
 - **Bounded**: request bodies and responses are size-capped; file content is capped (starting at 1 MB, builder confirms); no force pushes; `putFile` never defaults to overwrite; it writes only to the branch named in the input.
 - **Errors** map to a small set of stable categories (auth, not found, validation, conflict, rate limited, upstream) with scrubbed messages and a null `InnerException`.
+- **Commit action limits:** a path under `.github` is always refused. A credential can also set `AllowedBranches` and `AllowedPathPrefixes` (optional, comma-separated); when set, a write outside them fails before any request. Contents write is push access to the repository, so the README states that anyone who can author an automation can commit to the allowed repositories.
 - **Commit action warning** in the README and the action's help: content goes into a repository, so use a private repo unless the content is public.
 
 ## 8. M2: webhook path (outline)

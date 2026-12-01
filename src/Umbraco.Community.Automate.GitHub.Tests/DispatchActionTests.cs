@@ -15,15 +15,18 @@ public class DispatchActionTests
     private static RecordingHandler Respond(HttpStatusCode code, string body = "") =>
         new((_, _) => Task.FromResult(RecordingHandler.Json(code, body)));
 
-    private static DispatchWorkflowSettings Settings(string? inputs = null) =>
-        new() { Repository = "PascalA94/sandbox", Workflow = "sandbox.yml", Ref = "main", Inputs = inputs };
+    private static List<Umbraco.Automate.Core.Actions.BuiltIn.HttpRequestKeyValue> Rows(params (string Key, string Value)[] rows) =>
+        rows.Select(r => new Umbraco.Automate.Core.Actions.BuiltIn.HttpRequestKeyValue { Key = r.Key, Value = r.Value }).ToList();
+
+    private static DispatchWorkflowSettings Settings(params (string Key, string Value)[] inputs) =>
+        new() { Repository = "PascalA94/sandbox", Workflow = "sandbox.yml", Ref = "main", Inputs = Rows(inputs) };
 
     [Fact]
     public async Task Workflow_Inline_Success_StatusSent_WithRunId()
     {
         var rig = new ActionRig(Respond(HttpStatusCode.OK, """{"workflow_run_id":77,"html_url":"https://github.com/PascalA94/sandbox/actions/runs/77"}"""));
 
-        var result = await rig.RunAsync(Workflow(rig), Settings("""{"note":"hello","count":3,"flag":true}"""));
+        var result = await rig.RunAsync(Workflow(rig), Settings(("note", "hello"), ("count", "3"), ("flag", "true")));
 
         Assert.Equal(ActionResultStatus.Success, result.Status);
         var output = Assert.IsType<DispatchOutput>(result.OutputData);
@@ -79,8 +82,8 @@ public class DispatchActionTests
         var rig = new ActionRig(Respond(HttpStatusCode.NoContent));
         rig.Connection = new GitHubConnectionSettings { CredentialName = ClientRig.Credential, CoalesceSeconds = 60, MaxWaitSeconds = 300 };
 
-        var a = Assert.IsType<DispatchOutput>((await rig.RunAsync(Workflow(rig), Settings("""{"note":"a"}"""))).OutputData);
-        var b = Assert.IsType<DispatchOutput>((await rig.RunAsync(Workflow(rig), Settings("""{"note":"b"}"""))).OutputData);
+        var a = Assert.IsType<DispatchOutput>((await rig.RunAsync(Workflow(rig), Settings(("note", "a")))).OutputData);
+        var b = Assert.IsType<DispatchOutput>((await rig.RunAsync(Workflow(rig), Settings(("note", "b")))).OutputData);
 
         Assert.NotEqual(a.BatchId, b.BatchId);
         Assert.Equal("Queued", b.Status);
@@ -117,15 +120,14 @@ public class DispatchActionTests
     }
 
     [Theory]
-    [InlineData("[1,2]")]
-    [InlineData("not json")]
-    [InlineData("""{"nested":{"a":1}}""")]
-    [InlineData("""{"bad name":"x"}""")]
-    public async Task Workflow_BadInputs_FailValidation_WithNoRequest(string inputs)
+    [InlineData("bad name", "bad name")]
+    [InlineData("", "")]
+    [InlineData("a", "a")]
+    public async Task Workflow_BadInputs_FailValidation_WithNoRequest(string first, string second)
     {
         var rig = new ActionRig();
 
-        var result = await rig.RunAsync(Workflow(rig), Settings(inputs));
+        var result = await rig.RunAsync(Workflow(rig), Settings((first, "1"), (second, "2")));
 
         Assert.Equal(StepRunErrorCategory.Validation, result.ErrorCategory);
         Assert.Null(result.Exception!.InnerException);
@@ -158,7 +160,7 @@ public class DispatchActionTests
     {
         var rig = new ActionRig(Respond(HttpStatusCode.NoContent));
 
-        var result = await rig.RunAsync(RepoDispatch(rig), new RepositoryDispatchSettings { Repository = "PascalA94/sandbox", EventType = "automate-test", ClientPayload = """{"page":"Home"}""" });
+        var result = await rig.RunAsync(RepoDispatch(rig), new RepositoryDispatchSettings { Repository = "PascalA94/sandbox", EventType = "automate-test", ClientPayload = Rows(("page", "Home")) });
 
         Assert.Equal(ActionResultStatus.Success, result.Status);
         var output = Assert.IsType<RepositoryDispatchOutput>(result.OutputData);
@@ -172,7 +174,7 @@ public class DispatchActionTests
     {
         var rig = new ActionRig(Respond(HttpStatusCode.NoContent));
         rig.Connection = new GitHubConnectionSettings { CredentialName = ClientRig.Credential, CoalesceSeconds = 60 };
-        var settings = new RepositoryDispatchSettings { Repository = "PascalA94/sandbox", EventType = "automate-test", ClientPayload = "{}" };
+        var settings = new RepositoryDispatchSettings { Repository = "PascalA94/sandbox", EventType = "automate-test", ClientPayload = [] };
 
         var first = Assert.IsType<RepositoryDispatchOutput>((await rig.RunAsync(RepoDispatch(rig), settings)).OutputData);
         var second = Assert.IsType<RepositoryDispatchOutput>((await rig.RunAsync(RepoDispatch(rig), settings)).OutputData);
@@ -183,14 +185,13 @@ public class DispatchActionTests
     }
 
     [Theory]
-    [InlineData("bad event!", "{}")]
-    [InlineData("ok", "[1]")]
-    [InlineData("ok", "not json")]
-    public async Task RepositoryDispatch_BadInput_FailsValidation_WithNoRequest(string eventType, string payload)
+    [InlineData("bad event!", 0)]
+    [InlineData("ok", 11)]
+    public async Task RepositoryDispatch_BadInput_FailsValidation_WithNoRequest(string eventType, int properties)
     {
         var rig = new ActionRig();
 
-        var result = await rig.RunAsync(RepoDispatch(rig), new RepositoryDispatchSettings { Repository = "PascalA94/sandbox", EventType = eventType, ClientPayload = payload });
+        var result = await rig.RunAsync(RepoDispatch(rig), new RepositoryDispatchSettings { Repository = "PascalA94/sandbox", EventType = eventType, ClientPayload = Rows(Enumerable.Range(0, properties).Select(i => ($"k{i}", "v")).ToArray()) });
 
         Assert.Equal(StepRunErrorCategory.Validation, result.ErrorCategory);
         Assert.Empty(rig.Handler.Requests);

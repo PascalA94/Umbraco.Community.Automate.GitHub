@@ -54,6 +54,12 @@ public sealed class LiveGateController(
             return NotFound();
         }
 
+        // The name goes into a configuration key, so it must be a plain name (the package's own rule: 1 to 32 lower-case letters or digits).
+        if (!System.Text.RegularExpressions.Regex.IsMatch(credential ?? string.Empty, @"^[a-z0-9]{1,32}\z"))
+        {
+            return BadRequest("The credential must be 1 to 32 lower-case letters or digits.");
+        }
+
         var created = await connections.CreateConnectionAsync(
             new Umbraco.Automate.Core.Connections.Connection
             {

@@ -54,6 +54,10 @@ jobs:
           if [ -z "$lines_sel" ]; then
             echo "Tag $TAG selects no line in eng/lines.txt" >&2; exit 1
           fi
+          # Design decision D4: stable releases only, so a suffix (alpha, beta, rc) is refused here, before any build.
+          if [ -n "$suffix" ]; then
+            echo "Tag $TAG has a prerelease suffix. This package ships stable versions only." >&2; exit 1
+          fi
           echo "heading=${major}.${minor}.${patch}${suffix:+-$suffix}" >> "$GITHUB_OUTPUT"
           {
             echo "minor=$minor"

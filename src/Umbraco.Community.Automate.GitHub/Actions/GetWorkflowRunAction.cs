@@ -41,7 +41,8 @@ public sealed class GetWorkflowRunAction : ActionBase<GetWorkflowRunSettings, Wo
         using var scope = _scopes.CreateScope();
         try
         {
-            var run = await scope.ServiceProvider.GetRequiredService<IGitHubClient>().GetWorkflowRunAsync(connection.CredentialName, repo, settings.RunId, cancellationToken);
+            var runId = InputRules.PositiveNumber(settings.RunId, long.MaxValue, "The run id");
+            var run = await scope.ServiceProvider.GetRequiredService<IGitHubClient>().GetWorkflowRunAsync(connection.CredentialName, repo, runId, cancellationToken);
             return Success(new WorkflowRunOutput { Status = run.Status, Conclusion = run.Conclusion, Completed = run.Status == "completed", Url = run.Url });
         }
         catch (GitHubException ex)
