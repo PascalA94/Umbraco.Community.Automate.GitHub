@@ -26,6 +26,26 @@ When something happens in Umbraco, do something in GitHub:
 
 HTTP Request can call the GitHub API, but then the token sits in the step settings, run data and exports, and anyone who can edit an automation can read it or send it somewhere else. Here the token and the list of repositories it may act on live in configuration, outside the database. A connection holds only a **name**. Nothing in a step, a run record, an export or the package's own log lines carries the token, and an action can only reach repositories on that credential's allow-list.
 
+## Screenshots
+
+![An automation that runs when a page is published: it dispatches a GitHub workflow, then opens a tracking issue.](https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/01-automation-designer.png)
+
+*An automation with a Content Published trigger, a workflow dispatch and an issue.*
+
+![The Dispatch GitHub workflow step: repository, workflow file, ref and one workflow input.](https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/02-dispatch-workflow.png)
+
+*Dispatch GitHub workflow. The repository must be on the credential's allow-list. Workflow inputs are one row per input.*
+
+![The Create GitHub issue step: repository, title, body, labels and a dedupe key.](https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/03-create-issue.png)
+
+*Create GitHub issue, with a dedupe key so a retried step does not open a second issue.*
+
+![The GitHub connection settings: a credential name, not a token, and the coalescing options.](https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/04-connection-settings.png)
+
+*The connection holds only a credential name. The token itself stays in configuration.*
+
+The repositories and names in these screenshots are made up.
+
 ## Compatibility
 
 | Package version | Umbraco | Automate |

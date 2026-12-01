@@ -24,5 +24,23 @@
     "workflow",
     "issues",
     "deploy"
+  ],
+  "Screenshots": [
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/01-automation-designer.png",
+      "Caption": "An automation that dispatches a GitHub workflow and opens an issue when a page is published"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/02-dispatch-workflow.png",
+      "Caption": "The Dispatch GitHub workflow step settings"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/03-create-issue.png",
+      "Caption": "The Create GitHub issue step settings, with a dedupe key"
+    },
+    {
+      "ImageUrl": "https://raw.githubusercontent.com/PascalA94/Umbraco.Community.Automate.GitHub/main/assets/screenshots/04-connection-settings.png",
+      "Caption": "The GitHub connection holds a credential name, not a token"
+    }
   ]
 }
