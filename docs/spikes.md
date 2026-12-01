@@ -32,3 +32,27 @@ The verbatim isolation suite and conformance suite from `credential-helper-1.0.3
 Jira and Deploy Hooks both use Automate and CMS `[19.0.0-rc1, 20.0.0)` with `net11.0`; this repo uses the same ranges. `AutomateMajor=19` restores, builds and passes all 61 unit tests and 2 integration tests on the .NET 11 SDK [verified]. Result: **go**.
 
 ## S5: webhook delivery through a tunnel (M2, not started)
+
+## Live gate: Umbraco 17 and 18 (2026-11-30)
+
+Run against a private sandbox repository on a personal account, through a demo site (`demo/`) with Automate's own services: a `community.github.token` connection, then one-step automations for each action, read back from Automate's stored runs and checked on GitHub itself. The driver (`demo/.../LiveGate/LiveGateController.cs`) compiles only with `-p:DemoLive=true`, answers only in Development to loopback callers that send `X-Demo-Live: 1`, and is never part of the package.
+
+Result: **26 of 26 checks pass on Umbraco 17.8.2 with Automate 17.5.1, and 26 of 26 on Umbraco 18.3.2 with Automate 18.5.1** [verified live].
+
+| Area | Checks (each line) |
+|---|---|
+| Connection | Automate's connection test succeeds; the token is in no message, no stored connection setting and no database file |
+| Dispatch workflow | succeeds with `Sent`, run id and a github.com URL; the run exists on GitHub with the input in its title; *Get workflow run* reaches `completed` and `success` |
+| Repository dispatch | succeeds; GitHub starts exactly one `repository_dispatch` run |
+| Create issue and comment | created once; a repeat with the same dedupe key returns the existing issue or comment (`Duplicate`); GitHub holds exactly one issue (assignee set) and one comment |
+| Create or update file | create-only writes the file and returns a 40-character commit sha; a second create-only fails as `Validation`; overwrite replaces it; GitHub holds the right content each time |
+| Coalescing | three identical dispatches give `Queued`, `Joined`, `Joined` with one batch id, and GitHub receives exactly one new run |
+| Negative cases | repository not on the allow-list (`ConfigurationError`, no request); allowed but missing repository (404, `ConfigurationError`); missing workflow (404, `ConfigurationError`); missing ref (`Validation`); bad workflow name (`Validation`); wrong token (`Authentication`, nothing leaked); unknown run id (404, `ConfigurationError`); no stray runs from any negative case |
+
+Findings:
+- A fine-grained token needs **Actions, Contents and Issues set to Read and write** (Metadata read-only). With read-only permissions every write returns 403, which the package reports as "The token does not have permission for this action." (`Authentication`). The README must say this.
+- A workspace can only use connections it allows; the demo driver allows each connection it creates.
+- The demo's SQLite database needs `Default Timeout=30` on its connection string; without it Automate sometimes fails a run with "database is locked" while saving the previous one. This is a property of the demo database, not of the package.
+- Not exercised live (covered by fixtures only): rate-limit responses (429 and secondary-limit 403), a 5xx from GitHub and a network failure.
+- The 19 line is built and unit-tested on the 19 release candidate; its live gate is run in plan Task 15 once the 19 line is released.
+

@@ -162,9 +162,12 @@ jobs:
         --lockfile=packages.lock.json:./src/Umbraco.Community.Automate.GitHub.Tests/packages.17.lock.json
         --lockfile=packages.lock.json:./src/Umbraco.Community.Automate.GitHub.IntegrationTests/packages.18.lock.json
         --lockfile=packages.lock.json:./src/Umbraco.Community.Automate.GitHub.IntegrationTests/packages.17.lock.json
+        --lockfile=packages.lock.json:./demo/Umbraco.Community.Automate.GitHub.DemoSite/packages.18.lock.json
+        --lockfile=packages.lock.json:./demo/Umbraco.Community.Automate.GitHub.DemoSite/packages.17.lock.json
         --lockfile=packages.lock.json:./src/Umbraco.Community.Automate.GitHub/packages.19.lock.json
         --lockfile=packages.lock.json:./src/Umbraco.Community.Automate.GitHub.Tests/packages.19.lock.json
         --lockfile=packages.lock.json:./src/Umbraco.Community.Automate.GitHub.IntegrationTests/packages.19.lock.json
+        --lockfile=packages.lock.json:./demo/Umbraco.Community.Automate.GitHub.DemoSite/packages.19.lock.json
 
   deps:
     needs: osv
