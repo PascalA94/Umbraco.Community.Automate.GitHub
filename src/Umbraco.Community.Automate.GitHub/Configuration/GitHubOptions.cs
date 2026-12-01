@@ -12,7 +12,7 @@ public sealed class GitHubOptions
     private int _timeoutSeconds = 15;
     private int _maxFileBytes = 1_048_576;
     private int _maxDispatchInputs = 25;
-    private int _maxPayloadBytes = 65_536;
+    private int _maxPayloadBytes = 65_535;
     private int _dedupeWindowMinutes = 10;
 
     /// <summary>The outbound request timeout in seconds. Values are kept between 1 and 300.</summary>

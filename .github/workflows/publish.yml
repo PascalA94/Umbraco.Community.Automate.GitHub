@@ -93,6 +93,10 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
           # Whole-line match: "## 18.0.0" must not be satisfied by "## 18.0.0-beta.1" or "## 18.0.10".
           grep -qxF "## ${HEADING}" CHANGELOG.md || { echo "CHANGELOG.md has no '## ${HEADING}' heading line" >&2; exit 1; }
+          # The README is the package page on nuget.org: a release must not ship the development placeholder.
+          if grep -qiE 'in development|nothing is released yet|nothing has been released yet' README.md CHANGELOG.md; then
+            echo "README.md or CHANGELOG.md still has the in-development placeholder text" >&2; exit 1
+          fi
 
       - name: Test, audit and pack every line
         env:
