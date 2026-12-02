@@ -316,6 +316,7 @@ public class ReviewFixTests
         "community.github.dispatchWorkflow|DispatchWorkflowSettings:Repository=String,Workflow=String,Ref=String,Inputs=List|DispatchOutput:Status,BatchId,RunId,RunUrl",
         "community.github.getWorkflowRun|GetWorkflowRunSettings:Repository=String,RunId=String|WorkflowRunOutput:Status,Conclusion,Completed,Url",
         "community.github.putFile|PutFileSettings:Repository=String,Path=String,Branch=String,Content=String,CommitMessage=String,Overwrite=Boolean|PutFileOutput:CommitSha,FileUrl",
+        "community.github.readWebhookEvent|ReadWebhookEventSettings:Body=String,Headers=String|ReadWebhookEventOutput:Parsed,Warning,Event,Action,Repository,Sender,ReleaseTag,ReleaseName,ReleaseUrl,Prerelease,Draft,WorkflowName,RunId,RunNumber,Status,Conclusion,RunUrl,HeadBranch,IssueNumber,IssueTitle,IssueUrl,Labels",
         "community.github.repositoryDispatch|RepositoryDispatchSettings:Repository=String,EventType=String,ClientPayload=List|RepositoryDispatchOutput:Status,BatchId",
     ];
 

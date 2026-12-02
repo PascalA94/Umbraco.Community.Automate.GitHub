@@ -27,6 +27,11 @@
 
 
   <ItemGroup>
+    <!-- Fixtures are read from the output folder so tests never depend on the working directory. -->
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Contract section 4 item 6: conformance tests C17 and C18 hash and version-check the store and both verbatim suites. -->
     <EmbeddedResource Include="..\Umbraco.Community.Automate.GitHub\CredentialHelper\GitHubCredentialStore.cs" LogicalName="CredentialHelperContract.StoreSource.cs" />
     <EmbeddedResource Include="CredentialHelperContract\CredentialHelperStoreContractTests.cs" LogicalName="CredentialHelperContract.StoreContractTests.cs" />
