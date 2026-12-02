@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Umbraco.Automate.Core.Notifications;
+using Umbraco.Automate.Extensions;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -9,6 +10,7 @@ using Umbraco.Community.Automate.GitHub.Coalescing;
 using Umbraco.Community.Automate.GitHub.Connection;
 using Umbraco.Community.Automate.GitHub.Credentials;
 using Umbraco.Community.Automate.GitHub.Dedupe;
+using Umbraco.Community.Automate.GitHub.Webhooks;
 
 namespace Umbraco.Community.Automate.GitHub.Configuration;
 
@@ -39,6 +41,12 @@ public sealed class GitHubComposer : IComposer
         // One instance, held in an instance field (pitfall P2), registered twice so the hosted service flushes the same pending batches.
         builder.Services.AddSingleton<CoalescingDispatcher>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<CoalescingDispatcher>());
+
+        // One instance, state in instance fields (pitfall P2): the lock inside only makes check-and-add atomic if every request shares it.
+        builder.Services.AddSingleton<WebhookReplayGuard>();
+
+        // Authenticators are not attribute-discovered, unlike actions and connection types.
+        builder.AutomateWebhookAuthenticators().Add<GitHubSignatureWebhookAuthenticator>();
 
         // Without this handler an admin could save a pasted token as the credential name.
         builder.AddNotificationHandler<ConnectionSavingNotification, CredentialNameSavingHandler>();

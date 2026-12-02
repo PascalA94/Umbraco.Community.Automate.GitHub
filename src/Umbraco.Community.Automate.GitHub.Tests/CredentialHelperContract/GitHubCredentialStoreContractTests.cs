@@ -38,6 +38,8 @@ public sealed class GitHubCredentialStoreContractTests : CredentialStoreContract
     {
         ["Umbraco.Community.Automate.GitHub.Credentials.GitHubCredentialSourceCheck"] =
             "Builds the key to find which provider holds it, only after the guard and name rule passed through the store; the value is discarded and only a file name is returned.",
+        ["Umbraco.Community.Automate.GitHub.Webhooks.GitHubSignatureWebhookAuthenticator"] =
+            "Names the key in the 'secret shorter than 32 characters' warning, only after TryGet succeeded for the same name; the key goes into a log message and is never used to read configuration.",
     };
 
     internal override ICredentialStore<GitHubCredentialPart> CreateStore(IConfiguration configuration, IOptionsMonitor<AutomateOptions> options, IOptions<AutomateOptions> startupOptions) =>
