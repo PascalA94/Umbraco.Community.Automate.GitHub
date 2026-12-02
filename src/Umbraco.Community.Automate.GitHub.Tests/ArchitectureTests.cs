@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using Umbraco.Community.Automate.GitHub.Client;
 using Umbraco.Community.Automate.GitHub.Credentials;
+using Umbraco.Community.Automate.GitHub.Webhooks;
 
 namespace Umbraco.Community.Automate.GitHub.Tests;
 
@@ -50,7 +51,8 @@ public class ArchitectureTests
 
         // A call through the interface (callvirt on ICredentialStore<T>) is a call to the store too.
         var interfaceTryGet = typeof(ICredentialStore<GitHubCredentialPart>).GetMethod(nameof(ICredentialStore<GitHubCredentialPart>.TryGet))!;
-        var allowed = new[] { typeof(GitHubClient) };
+        // The webhook authenticator is the one inbound reader: it reads only WebhookSecret, to verify a delivery's signature.
+        var allowed = new[] { typeof(GitHubClient), typeof(GitHubSignatureWebhookAuthenticator) };
         var callers = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var type in SafeTypes().Where(t => t != typeof(GitHubCredentialStore)))
