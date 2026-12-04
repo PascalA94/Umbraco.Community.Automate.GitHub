@@ -1,0 +1,20 @@
+{
+  "zen": "Keep it logically awesome.",
+  "hook_id": 600100,
+  "hook": {
+    "type": "Repository",
+    "id": 600100,
+    "name": "web",
+    "active": true,
+    "events": ["release", "workflow_run", "issues"],
+    "config": { "content_type": "json", "insecure_ssl": "0", "url": "https://example.invalid/automate/webhook/00000000-0000-0000-0000-000000000000" }
+  },
+  "repository": {
+    "id": 5001,
+    "name": "fixture-repo",
+    "full_name": "fixture-owner/fixture-repo",
+    "private": true,
+    "owner": { "login": "fixture-owner", "id": 2001, "type": "User" }
+  },
+  "sender": { "login": "fixture-user", "id": 1001, "type": "User" }
+}

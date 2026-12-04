@@ -1,0 +1,30 @@
+{
+  "action": "opened",
+  "issue": {
+    "url": "https://api.github.com/repos/fixture-owner/fixture-repo/issues/17",
+    "html_url": "https://github.com/fixture-owner/fixture-repo/issues/17",
+    "id": 880011,
+    "number": 17,
+    "title": "Hero image is missing on the spring page",
+    "user": { "login": "fixture-user", "id": 1001, "type": "User" },
+    "labels": [
+      { "id": 1, "name": "bug", "color": "d73a4a", "default": true },
+      { "id": 2, "name": "content", "color": "0e8a16", "default": false }
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [],
+    "comments": 0,
+    "created_at": "2026-12-01T11:00:00Z",
+    "body": "Fixture issue text."
+  },
+  "repository": {
+    "id": 5001,
+    "name": "fixture-repo",
+    "full_name": "fixture-owner/fixture-repo",
+    "private": true,
+    "owner": { "login": "fixture-owner", "id": 2001, "type": "User" },
+    "html_url": "https://github.com/fixture-owner/fixture-repo"
+  },
+  "sender": { "login": "fixture-user", "id": 1001, "type": "User" }
+}

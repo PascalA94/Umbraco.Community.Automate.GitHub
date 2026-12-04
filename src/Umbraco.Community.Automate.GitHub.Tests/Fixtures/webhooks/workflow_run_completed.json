@@ -1,0 +1,33 @@
+{
+  "action": "completed",
+  "workflow_run": {
+    "id": 7700112233,
+    "name": "Build and test",
+    "node_id": "WFR_fixture0001",
+    "head_branch": "main",
+    "head_sha": "0123456789abcdef0123456789abcdef01234567",
+    "path": ".github/workflows/build.yml",
+    "run_number": 42,
+    "event": "push",
+    "status": "completed",
+    "conclusion": "failure",
+    "workflow_id": 3003,
+    "url": "https://api.github.com/repos/fixture-owner/fixture-repo/actions/runs/7700112233",
+    "html_url": "https://github.com/fixture-owner/fixture-repo/actions/runs/7700112233",
+    "created_at": "2026-12-01T10:00:00Z",
+    "updated_at": "2026-12-01T10:07:00Z",
+    "run_attempt": 1,
+    "actor": { "login": "fixture-user", "id": 1001, "type": "User" },
+    "head_commit": { "id": "0123456789abcdef0123456789abcdef01234567", "message": "Fixture commit message" }
+  },
+  "workflow": { "id": 3003, "name": "Build and test", "path": ".github/workflows/build.yml" },
+  "repository": {
+    "id": 5001,
+    "name": "fixture-repo",
+    "full_name": "fixture-owner/fixture-repo",
+    "private": true,
+    "owner": { "login": "fixture-owner", "id": 2001, "type": "User" },
+    "html_url": "https://github.com/fixture-owner/fixture-repo"
+  },
+  "sender": { "login": "fixture-user", "id": 1001, "type": "User" }
+}

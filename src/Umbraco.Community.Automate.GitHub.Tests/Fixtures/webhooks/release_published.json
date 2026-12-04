@@ -1,0 +1,28 @@
+{
+  "action": "published",
+  "release": {
+    "url": "https://api.github.com/repos/fixture-owner/fixture-repo/releases/9001",
+    "html_url": "https://github.com/fixture-owner/fixture-repo/releases/tag/v1.2.0",
+    "id": 9001,
+    "node_id": "RE_fixture0001",
+    "tag_name": "v1.2.0",
+    "target_commitish": "main",
+    "name": "Spring release",
+    "draft": false,
+    "prerelease": false,
+    "created_at": "2026-12-01T09:00:00Z",
+    "published_at": "2026-12-01T09:05:00Z",
+    "author": { "login": "fixture-user", "id": 1001, "type": "User", "site_admin": false },
+    "body": "Fixture release notes."
+  },
+  "repository": {
+    "id": 5001,
+    "name": "fixture-repo",
+    "full_name": "fixture-owner/fixture-repo",
+    "private": true,
+    "owner": { "login": "fixture-owner", "id": 2001, "type": "User" },
+    "html_url": "https://github.com/fixture-owner/fixture-repo",
+    "default_branch": "main"
+  },
+  "sender": { "login": "fixture-user", "id": 1001, "type": "User", "site_admin": false }
+}
