@@ -193,10 +193,10 @@
 
 **Files:** `docs/spikes.md`, `SRC/Webhooks/GitHubSignatureAuthenticator.cs`, tests.
 
-**Interfaces:** Produces authenticator `community.github.signature`: HMAC-SHA256 over the raw body against `X-Hub-Signature-256`, constant-time compare, replay guard on `X-GitHub-Delivery`, body size cap, secret read via the store (`WebhookSecret`).
+**Interfaces:** Produces authenticator `community.github.signature`: HMAC-SHA256 over the raw body against `X-Hub-Signature-256`, constant-time compare, replay guard keyed on the signed body hash per automation (not the delivery id, which the HMAC does not cover), body size cap, secret read via the store (`WebhookSecret`).
 
 - [ ] **Step 1 (S5, Pascal):** point a webhook on the sandbox repo at a tunnel to the demo site; send a `ping` and a `release`; record the headers and shapes in `docs/spikes.md`.
-- [ ] **Step 2:** write `Signature_Valid_Accepted`, `Signature_WrongSecret_Rejected`, `Signature_BodyTampered_Rejected`, `Replay_SameDelivery_Rejected`, `Body_OverCap_Rejected`. Run, expect FAIL. Implement. Expect PASS.
+- [ ] **Step 2:** write `Signature_Valid_Accepted`, `Signature_WrongSecret_Rejected`, `Signature_BodyTampered_Rejected`, `Replay_SameDelivery_Rejected` (the same signed body), `Replay_SameBodyDifferentDelivery_Rejected`, `Body_OverCap_Rejected`. Run, expect FAIL. Implement. Expect PASS.
 - [ ] **Checkpoint (Pascal commits):** `feat: GitHub webhook signature authenticator`
 
 ### Task 17: Read GitHub webhook event, M2 review and release
@@ -204,7 +204,7 @@
 **Files:** `SRC/Actions/ReadWebhookEventAction.cs`, tests, README additions.
 
 - [ ] **Step 1:** write tests for `release`, `workflow_run`, `issues` and `ping` payloads into typed outputs, and an unknown event giving a safe empty result. Run, expect FAIL. Implement. Expect PASS.
-- [ ] **Step 2:** live-check through the tunnel on 17 and 18; security-analyst review of the M2 diff; Release checks; Pascal tags `release/0.1` (17.1.0, 18.1.0) and later `release/19.1.0`.
+- [ ] **Step 2:** live-check through the tunnel on 17 and 18; security-analyst review of the M2 diff; Release checks; Pascal tags `release/1.0` (17.1.0, 18.1.0) and later `release/19.1.0`.
 - [ ] **Milestone commit:** `feat: webhook path (17.1.0, 18.1.0)`
 
 ---
@@ -246,4 +246,4 @@ Two fresh-context reviews (security and QA) of the first build led to one fix pa
 9. **Release workflow** refuses a tag with a prerelease suffix (stable only, D4). CI proves a normal demo build has no `LiveGateController`; the live-gate driver checks the credential name against the name rule.
 10. **Kept as is, with the reason:** `GitHubCredentialPart` stays public (the contract suites need it as a type argument). Fail-open of the save-time name guard stays (a changed Automate internal must not block every connection save), and is now pinned by a test that fails if the member disappears.
 
-Deferred (minor): serialise or retry concurrent `putFile` calls to one branch (a conflict returns a Validation error the author can retry); retry only 502, 503 and 504 for dispatches (a dropped connection can repeat a dispatch GitHub already accepted, rarely); allow spaces and non-ASCII in paths and refs; allow `_` in owner names (Enterprise Managed User logins, not confirmed from GitHub's docs); replace the two fixed real-time waits in tests with signals.
+Deferred (minor): serialise or retry concurrent `putFile` calls to one branch (a conflict returns a Validation error the author can retry); retry only 502, 503 and 504 for dispatches (a dropped connection can repeat a dispatch GitHub already accepted, rarely); allow spaces and non-ASCII in paths and refs; allow `_` in owner names (Enterprise Managed User logins, not confirmed from GitHub's docs); replace the two fixed real-time waits in tests with signals; narrow the credential store to a `TryGetWebhookSecret` method so the architecture test can pin the part (L2); log a missing or short webhook secret once per credential name per interval instead of on every unsigned request (L3).

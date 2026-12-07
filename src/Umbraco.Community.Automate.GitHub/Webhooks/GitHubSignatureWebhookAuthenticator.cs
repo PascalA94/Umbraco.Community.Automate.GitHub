@@ -9,13 +9,14 @@ namespace Umbraco.Community.Automate.GitHub.Webhooks;
 
 /// <summary>
 /// Authenticates GitHub webhooks for Automate's built-in Webhook trigger: one <c>X-Hub-Signature-256</c> header,
-/// HMAC-SHA256 over the raw body with the package-owned webhook secret, then a replay check on the
-/// <c>X-GitHub-Delivery</c> id. Anything unexpected fails closed, so an unsigned request never starts a run.
+/// HMAC-SHA256 over the raw body with the package-owned webhook secret, then a replay check on a hash of that
+/// verified body. Anything unexpected fails closed, so an unsigned request never starts a run.
 /// </summary>
 /// <remarks>
 /// Automate creates one instance for the authenticator collection, so this class keeps no state of its own; the
 /// replay guard is an injected singleton. GitHub signs no timestamp, so unlike a timestamped sender there is no
-/// freshness window: the delivery id is the only replay defence.
+/// freshness window: the remembered body hash is the only replay defence. The delivery id cannot be that defence, as it
+/// is outside the HMAC and a replayer can change it freely.
 /// Internal with a public constructor: the dependencies are internal, and DI needs only the constructor public.
 /// </remarks>
 [WebhookAuthenticator(
@@ -30,7 +31,10 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
     /// <summary>The header GitHub signs deliveries with.</summary>
     public const string SignatureHeader = "X-Hub-Signature-256";
 
-    /// <summary>The header carrying the delivery GUID. Unsigned itself, so it keys the replay check only after the HMAC has passed.</summary>
+    /// <summary>
+    /// The header carrying the delivery GUID. It is outside the HMAC, so it keys nothing: it is only required to be
+    /// present and well formed, which a request from something other than GitHub usually is not.
+    /// </summary>
     public const string DeliveryHeader = "X-GitHub-Delivery";
 
     /// <summary>GitHub's own maximum payload is 25 MB; a larger body cannot be a real delivery.</summary>
@@ -46,9 +50,14 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
     /// <inheritdoc />
     public override bool RequiresBody => true;
 
-    // The stored trigger output drops these, so a run never holds a body-plus-signature pair.
+    /// <summary>GitHub's legacy SHA-1 signature header, still sent beside <see cref="SignatureHeader"/> (spike S5, 7 Dec 2026).</summary>
+    public const string LegacySignatureHeader = "X-Hub-Signature";
+
+    // The stored trigger output drops these, so a run never holds a body-plus-signature pair. The legacy SHA-1
+    // header is dropped too even though it is never verified: it is an HMAC of the same body under the same secret.
+    // The verified header stays first.
     /// <inheritdoc />
-    public override IReadOnlyCollection<string> CredentialHeaderNames => [SignatureHeader];
+    public override IReadOnlyCollection<string> CredentialHeaderNames => [SignatureHeader, LegacySignatureHeader];
 
     /// <inheritdoc />
     protected override bool Validate(WebhookAuthenticationContext context, GitHubSignatureSettings settings)
@@ -83,7 +92,7 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
             return Reject(request, "malformed signature header");
         }
 
-        if (!TryReadDeliveryId(request, out var deliveryId))
+        if (!HasWellFormedDeliveryId(request))
         {
             return Reject(request, "missing, repeated or malformed delivery header");
         }
@@ -118,9 +127,9 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
             return Reject(request, "signature mismatch", LogLevel.Information);
         }
 
-        // Only after the HMAC has passed, so unauthenticated traffic can neither fill the guard nor use up a delivery
-        // id that GitHub is about to send for real.
-        if (!replayGuard.TryAccept(ReplayScope(request), deliveryId, out var reason))
+        // Only after the HMAC has passed, so unauthenticated traffic can neither fill the guard nor use up the entry for
+        // a body that GitHub is about to send for real. The key is the verified body, never the unsigned delivery id.
+        if (!replayGuard.TryAccept(ReplayScope(request), body, out var reason))
         {
             return Reject(request, reason!.TrimEnd('.'), LogLevel.Information);
         }
@@ -130,14 +139,11 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
 
     // Only the canonical hyphenated form GitHub sends. Guid.TryParse also takes braces, parentheses and bare hex, and
     // TryParseExact still trims surrounding whitespace, so the length is pinned too: one id has one spelling.
-    private static bool TryReadDeliveryId(HttpRequest request, out Guid deliveryId)
-    {
-        deliveryId = Guid.Empty;
-        return request.Headers.TryGetValue(DeliveryHeader, out var values)
+    private static bool HasWellFormedDeliveryId(HttpRequest request) =>
+        request.Headers.TryGetValue(DeliveryHeader, out var values)
             && values.Count == 1
             && values[0] is { Length: 36 } text
-            && Guid.TryParseExact(text, "D", out deliveryId);
-    }
+            && Guid.TryParseExact(text, "D", out _);
 
     private bool TryGetSecret(string? credentialName, out string secret)
     {
@@ -165,7 +171,7 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
     }
 
     // The route value is the automation id, one per webhook URL. The path hash is the fallback if Automate ever
-    // stops supplying it. Both are per-automation scopes, so one delivery id can reach two automations.
+    // stops supplying it. Both are per-automation scopes, so one signed body can reach two automations.
     private static string ReplayScope(HttpRequest request)
     {
         var routeValue = request.RouteValues.TryGetValue("automationId", out var value) ? value : null;

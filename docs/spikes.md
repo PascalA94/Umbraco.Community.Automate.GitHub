@@ -31,7 +31,19 @@ The verbatim isolation suite and conformance suite from `credential-helper-1.0.3
 
 Jira and Deploy Hooks both use Automate and CMS `[19.0.0-rc1, 20.0.0)` with `net11.0`; this repo uses the same ranges. `AutomateMajor=19` restores, builds and passes all 61 unit tests and 2 integration tests on the .NET 11 SDK [verified]. Result: **go**.
 
-## S5: webhook delivery through a tunnel (M2, not started)
+## S5: webhook delivery through a tunnel (2026-12-07)
+
+Demo on line 18 (the demo's resolved Umbraco and Automate versions were not recorded), a Cloudflare quick tunnel, a webhook on the private sandbox repository for Releases, Workflow runs and Issues, secret of 64 hex characters in user-secrets, automation `Webhook` trigger with the **GitHub webhook secret** authenticator and **Read GitHub webhook event**.
+
+- **Route:** `POST /automate/webhook/{automationId}`, no `/umbraco/` prefix. A GET or an unsigned POST returns 401.
+- **Delivery:** all deliveries accepted with 202 and every run completed. `ping` gave `Event=ping` and the repository. One issue gave 1 delivery (`issues opened`), one prerelease gave 3 (`release created`, `prereleased`, `published`) and one workflow run gave 3 (`workflow_run requested`, `in_progress`, `completed`).
+- **Headers GitHub sends:** `X-GitHub-Event`, `X-GitHub-Delivery` (hyphenated GUID), `X-GitHub-Hook-Id`, `X-GitHub-Hook-Installation-Target-Id` and `-Type`, `X-Hub-Signature-256` (`sha256=` and 64 hex) **and** the legacy `X-Hub-Signature` (`sha1=` and 40 hex). The tunnel adds `Cf-*` and `X-Forwarded-*`.
+- **Defect found and fixed:** the stored run kept `X-Hub-Signature` (SHA-1). The authenticator only listed `X-Hub-Signature-256` in `CredentialHeaderNames`. Both are now listed, with tests. After the fix a search of the demo database finds the SHA-1 value only in the pre-fix `ping` run and no `sha256=` value anywhere [verified].
+- **Redeliver:** GitHub reuses the same `X-GitHub-Delivery` on a redelivery (`redelivery: true`, same GUID). The replay guard refused it with 401 ("already accepted"). Decision (Pascal, 2026-12-07): keep the one-hour memory and document it in the README.
+- **Replay key:** changed from the delivery id to the body hash after the security review (7 Dec 2026), and a redelivery is still refused for an hour because the body is the same.
+- **How Automate passes the headers:** `${ trigger.headers }` reached the action as readable JSON, and the event name was read from `X-GitHub-Event` on every run.
+- **Line 17 (7 Dec 2026, after the security fixes):** a fresh line 17 demo (new database, a throwaway API user and workspace), the same tunnel and secret, a new automation with the same trigger, authenticator and action. A ping, an issue, a prerelease and a workflow run gave 9 deliveries, all accepted with 202 and 9 completed runs. The action gave `Parsed` true, `Event` workflow_run, `Action` completed, the repository, sender and workflow name. A search of the run database found no `X-Hub-Signature`, `X-Hub-Signature-256`, `sha1=` or `sha256=` value [verified]. The line 18 demo ran the same build for the 18 results above.
+- **Not checked:** line 19 live (it waits for Umbraco 19.0.0 stable), a delivery over Automate's own body limit, what GitHub shows its operator for a 401, and the output fields of every event type on line 17 (only a `workflow_run` run was opened).
 
 ## Live gate: Umbraco 17 and 18 (2026-11-30)
 

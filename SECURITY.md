@@ -40,6 +40,7 @@ What it does:
   `..` and odd characters, is create-only unless the step turns Overwrite on, and can be limited to named branches and
   folders per credential.
 - Takes result links only from github.com and only inside the repository the request named.
+- From 17.1.0 and 18.1.0, checks GitHub's webhook signature (HMAC-SHA256 over the raw body, constant-time compare), refuses a replayed request (the same signed body) and any body over 25 MiB, and leaves both signature headers out of the stored run. Text read from an event is cleaned and shortened, and nothing from an event is used to build a request.
 
 What it does not do:
 - **It cannot stop an operator widening Automate's `AllowedConfigurationKeyPrefixes` over `Umbraco:Automate`.** That
@@ -62,6 +63,8 @@ What it does not do:
 - A dispatch is not idempotent. Only temporary failures are retried (5 s and 30 s), but a dropped connection can look
   the same as one before the request arrived, so a workflow can rarely run twice.
 - Whether Umbraco Cloud resolves a separate credential per environment has not been verified.
+- **Text from an event is other people's text.** `Sender`, `ReleaseTag`, `ReleaseName`, `WorkflowName`, `HeadBranch`, `IssueTitle` and `Labels` can be set by anyone who can open an issue or push a branch on a public repository. Cleaning removes control, bidi and tag characters; it does not make text safe to run, so do not bind it into a `run:` step, file content or an AI prompt without treating it as data.
+- **A webhook has no timestamp.** GitHub signs none, so replay protection is a one-hour memory of the signed body, per automation, in each server's memory. A request whose body GitHub signed is accepted once an hour; replaying it, even with a changed `X-GitHub-Delivery` header (which the signature does not cover), is refused. After an hour or a restart it is accepted again. Two deliveries with byte-identical bodies inside an hour count as one, for example the same event sent by two webhooks to one address. The stored run of a webhook holds the delivery's body and its other headers, which can include names, emails and issue text.
 
 ## Rotating a leaked token
 

@@ -460,6 +460,42 @@ public class ReadWebhookEventActionTests
         Assert.DoesNotContain(output.IssueTitle!, c => char.IsControl(c) || c is >= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069' or '\u200e' or '\u200f');
     }
 
+    // Unicode tag characters (U+E0000 to U+E007F) render as nothing but some models read them as hidden instructions.
+    // In UTF-16 each is a surrogate pair, so the escaped JSON below carries pairs, as GitHub would.
+    [Fact]
+    public async Task Strings_AreStrippedOfUnicodeTagCharacters_AndTextAroundThemIsKept()
+    {
+        var body = Fixture("issues_opened.json").Replace(
+            "Hero image is missing on the spring page",
+            "before\\udb40\\udc00\\udb40\\udc01\\udb40\\udc41\\udb40\\udc7fafter");
+
+        var output = await ReadAsync(body, "issues");
+
+        Assert.Equal("beforeafter", output.IssueTitle);
+    }
+
+    [Theory]
+    [InlineData("\U000E0000", true)]
+    [InlineData("\U000E0041", true)]
+    [InlineData("\U000E007F", true)]
+    [InlineData("\U000E0080", false)]
+    [InlineData("\U0001F600", false)]
+    public void Clean_UnicodeTagRange_StrippedOnlyInsideTheRange(string character, bool stripped)
+    {
+        var cleaned = WebhookEventReader.Clean("a" + character + "b", 256);
+
+        Assert.Equal(stripped ? "ab" : "a" + character + "b", cleaned);
+    }
+
+    // The cap counts what is kept, so a run of tag characters cannot use up the length that real text needs.
+    [Fact]
+    public void Clean_TagCharactersDoNotCountTowardsTheLength()
+    {
+        var cleaned = WebhookEventReader.Clean(string.Concat(Enumerable.Repeat("\U000E0041", 50)) + "abc", 3);
+
+        Assert.Equal("abc", cleaned);
+    }
+
     [Fact]
     public async Task Strings_AreBounded()
     {
