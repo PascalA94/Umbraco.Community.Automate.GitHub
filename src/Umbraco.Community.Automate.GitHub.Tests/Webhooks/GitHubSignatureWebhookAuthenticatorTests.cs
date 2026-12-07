@@ -31,10 +31,16 @@ public class GitHubSignatureWebhookAuthenticatorTests
     public void CredentialHeaderNames_ContainsXHubSignature256() =>
         Assert.Contains("X-Hub-Signature-256", new WebhookRig().Authenticator.CredentialHeaderNames);
 
-    // The credential store's own list of header names must agree, or one of the two would keep the signature in a stored run.
+    // Found in the live check (S5): GitHub also sends the legacy SHA-1 signature as X-Hub-Signature, and it was kept in
+    // the stored run beside the body. Both signature headers must be dropped, whichever one we verify.
     [Fact]
-    public void CredentialHeaderNames_AreExactlyTheSignatureHeader() =>
-        Assert.Equal(["X-Hub-Signature-256"], new WebhookRig().Authenticator.CredentialHeaderNames);
+    public void CredentialHeaderNames_ContainsLegacyXHubSignature() =>
+        Assert.Contains("X-Hub-Signature", new WebhookRig().Authenticator.CredentialHeaderNames);
+
+    // The verified header stays first: the plain-secret fallback test reads it with First().
+    [Fact]
+    public void CredentialHeaderNames_AreBothSignatureHeaders() =>
+        Assert.Equal(["X-Hub-Signature-256", "X-Hub-Signature"], new WebhookRig().Authenticator.CredentialHeaderNames);
 
     // If the package is removed, Automate's plain-secret authenticator reads a field named Secret. Ours holds a name only.
     [Fact]

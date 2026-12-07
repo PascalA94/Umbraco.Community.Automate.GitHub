@@ -46,9 +46,14 @@ internal sealed class GitHubSignatureWebhookAuthenticator(
     /// <inheritdoc />
     public override bool RequiresBody => true;
 
-    // The stored trigger output drops these, so a run never holds a body-plus-signature pair.
+    /// <summary>GitHub's legacy SHA-1 signature header, still sent beside <see cref="SignatureHeader"/> (spike S5, 7 Dec 2026).</summary>
+    public const string LegacySignatureHeader = "X-Hub-Signature";
+
+    // The stored trigger output drops these, so a run never holds a body-plus-signature pair. The legacy SHA-1
+    // header is dropped too even though it is never verified: it is an HMAC of the same body under the same secret.
+    // The verified header stays first.
     /// <inheritdoc />
-    public override IReadOnlyCollection<string> CredentialHeaderNames => [SignatureHeader];
+    public override IReadOnlyCollection<string> CredentialHeaderNames => [SignatureHeader, LegacySignatureHeader];
 
     /// <inheritdoc />
     protected override bool Validate(WebhookAuthenticationContext context, GitHubSignatureSettings settings)

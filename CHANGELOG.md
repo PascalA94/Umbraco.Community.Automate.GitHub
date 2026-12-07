@@ -4,6 +4,14 @@ Versions follow `<Umbraco major>.<minor>.<patch>`. One tag ships the 17 and 18 l
 
 ## Unreleased
 
+## 18.1.0
+
+Ships 18.1.0 and 17.1.0 from one tag (`release/1.0`). Adds receiving GitHub events. Nothing already released changes.
+
+- Authenticator **GitHub webhook secret** (`community.github.signature`) for Automate's Webhook trigger: checks GitHub's `X-Hub-Signature-256` HMAC against a `WebhookSecret` kept in configuration, refuses a replayed delivery id, and drops both signature headers from the stored run.
+- Action **Read GitHub webhook event** (`community.github.readWebhookEvent`): turns `release`, `workflow_run`, `issues` and `ping` deliveries into typed outputs. Anything else gives an empty result with a warning, never an error.
+- Checked live on the line 18 demo site through a tunnel to the sandbox repository: `ping`, issue, release and workflow run deliveries.
+
 ## 18.0.0
 
 First stable release. Ships 18.0.0 and 17.0.0 from one tag (`release/0.0`). The 19 line follows once Umbraco 19.0.0 is stable.

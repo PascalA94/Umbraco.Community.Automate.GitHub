@@ -65,7 +65,7 @@
   <!-- Version: <line>.<minor>.<patch>. No pre-release package is ever published. -->
   <PropertyGroup>
     <!-- Plain elements, so build/check-release-version.sh can read them. Stable releases only: the suffix stays empty. -->
-    <PackageMinor>0</PackageMinor>
+    <PackageMinor>1</PackageMinor>
     <PackagePatch>0</PackagePatch>
     <PackageVersionSuffix></PackageVersionSuffix>
     <VersionPrefix>$(AutomateMajor).$(PackageMinor).$(PackagePatch)</VersionPrefix>

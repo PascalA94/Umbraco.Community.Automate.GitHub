@@ -204,7 +204,7 @@
 **Files:** `SRC/Actions/ReadWebhookEventAction.cs`, tests, README additions.
 
 - [ ] **Step 1:** write tests for `release`, `workflow_run`, `issues` and `ping` payloads into typed outputs, and an unknown event giving a safe empty result. Run, expect FAIL. Implement. Expect PASS.
-- [ ] **Step 2:** live-check through the tunnel on 17 and 18; security-analyst review of the M2 diff; Release checks; Pascal tags `release/0.1` (17.1.0, 18.1.0) and later `release/19.1.0`.
+- [ ] **Step 2:** live-check through the tunnel on 17 and 18; security-analyst review of the M2 diff; Release checks; Pascal tags `release/1.0` (17.1.0, 18.1.0) and later `release/19.1.0`.
 - [ ] **Milestone commit:** `feat: webhook path (17.1.0, 18.1.0)`
 
 ---

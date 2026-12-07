@@ -21,6 +21,7 @@ When something happens in Umbraco, do something in GitHub:
 - **Create or update GitHub file:** commits a file (for example a published page as JSON or markdown) to a branch. Read the [warning](#create-or-update-file-read-this-first) first.
 - **Get GitHub workflow run:** reads a run's status and conclusion, so a later step can react to the build you started.
 - **Coalescing (opt-in):** 50 pages published in one go can give one dispatch, not 50.
+- **Receive GitHub events (17.1.0 and 18.1.0):** start an automation when a release is published, a workflow run finishes or an issue is opened. A signature check proves the request came from GitHub, and **Read GitHub webhook event** turns it into outputs. See [Receive GitHub events](#receive-github-events).
 
 ### Why not the HTTP Request action?
 
@@ -84,6 +85,7 @@ A credential is a **name** you choose (lower case letters and digits, 1 to 32 ch
 | `AllowedRepositories` | yes | Comma-separated `owner/name` list, for example `acme/website,acme/docs`. An action naming any other repository fails before a request is sent. An empty list allows nothing. Matching ignores case and never follows a rename: if a repository is renamed or transferred, list its new name. |
 | `AllowedBranches` | no | Comma-separated branch names *Create or update file* may commit to. Not set means any branch. Exact match, case-sensitive. |
 | `AllowedPathPrefixes` | no | Comma-separated folders *Create or update file* may write under, for example `content/,data/pages`. Not set means any path outside `.github`. |
+| `WebhookSecret` | only to [receive events](#receive-github-events) | The secret you give GitHub when you add the webhook. At least 32 characters. |
 
 Set them as environment variables, a secret store or Key Vault. **Do not put them in `appsettings.json`**: Test connection warns if the token comes from there, because that file is usually committed.
 
@@ -198,6 +200,31 @@ So: use a token that can reach **only** the repositories you list, use a private
 Output: `CommitSha`, `FileUrl`.
 
 Several steps writing to the **same branch at the same time** can see a conflict from GitHub, which fails the step as `Validation` ("Try again."). Let the step's retry deal with it, or run those writes one after another.
+
+## Receive GitHub events
+
+*Available from 17.1.0 and 18.1.0.* GitHub can call your site when something happens in a repository. The package adds an authenticator for Automate's **Webhook** trigger and an action that reads the event.
+
+1. **Set a secret.** Make a long random one, for example `openssl rand -hex 32`, and set it as `Umbraco:Automate:GitHub:Credentials:<name>:WebhookSecret` the same way as the token. It must be at least 32 characters. It is read on each request, so changing it needs no restart.
+2. **Make the automation.** Use the **Webhook** trigger, choose the authenticator **GitHub webhook secret** and enter the credential name. Add **Read GitHub webhook event** after it. Save and publish, then copy the automation's webhook address from the trigger. It looks like `https://<your site>/automate/webhook/<automation id>`.
+3. **Add the webhook on GitHub** (repository Settings, Webhooks). Payload URL: that address. Content type: `application/json`. Secret: the one from step 1. Choose the events you want: Releases, Workflow runs and Issues are read; GitHub sends a `ping` when you save.
+
+GitHub must be able to reach your site over HTTPS. For a local site, a tunnel such as Cloudflare Tunnel does it. Close the tunnel when you have finished.
+
+**Read GitHub webhook event** reads `ping`, `release`, `workflow_run` and `issues` events. The event type comes only from the `X-GitHub-Event` header. Any other event, unreadable input or a body over 1 MiB gives `Parsed` false and a fixed `Warning`, and the step still succeeds.
+
+| Setting | Notes |
+|---|---|
+| Body | Default `${ trigger.body }`. |
+| Headers | Default `${ trigger.headers }`. |
+
+Outputs: `Parsed`, `Warning`, `Event`, `Action`, `Repository`, `Sender`; for a release `ReleaseTag`, `ReleaseName`, `ReleaseUrl`, `Prerelease`, `Draft`; for a workflow run `WorkflowName`, `RunId`, `RunNumber`, `Status`, `Conclusion`, `RunUrl`, `HeadBranch`; for an issue `IssueNumber`, `IssueTitle`, `IssueUrl`, `Labels` (comma-separated). Text from GitHub is cleaned and shortened, and links are kept only when they point inside the event's own repository on github.com. A `ping` carries only `Event` and `Repository`.
+
+What the authenticator checks, in order: exactly one `X-Hub-Signature-256` header in the form `sha256=<64 hex digits>`; a secret of at least 32 characters; a body that is not empty and not over 25 MiB; an HMAC-SHA256 of the raw body that matches; and an `X-GitHub-Delivery` id that has not been accepted before for this automation. Anything else is refused with 401 and no run starts. Both signature headers GitHub sends (`X-Hub-Signature-256` and the older SHA-1 `X-Hub-Signature`) are left out of the stored run, so a run never holds a body together with its signature.
+
+- **Redeliver:** GitHub's Redeliver button reuses the delivery id, so a delivery your site already accepted is refused for the next hour, even if its run then failed. A delivery that never reached your site can be redelivered at once.
+- **No timestamp:** GitHub signs none, so the one-hour memory of delivery ids is the only limit on replaying a captured request. The memory is in each server's own memory, so a restart forgets it.
+- The step's recorded input holds the body and the other headers (the delivery id, the event name and your hosting provider's headers). The body can hold names, emails and issue text. Keep run records as private as you would the repository.
 
 ## Coalescing
 

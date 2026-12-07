@@ -40,6 +40,7 @@ What it does:
   `..` and odd characters, is create-only unless the step turns Overwrite on, and can be limited to named branches and
   folders per credential.
 - Takes result links only from github.com and only inside the repository the request named.
+- From 17.1.0 and 18.1.0, checks GitHub's webhook signature (HMAC-SHA256 over the raw body, constant-time compare), refuses a replayed delivery id and any body over 25 MiB, and leaves both signature headers out of the stored run. Text read from an event is cleaned and shortened, and nothing from an event is used to build a request.
 
 What it does not do:
 - **It cannot stop an operator widening Automate's `AllowedConfigurationKeyPrefixes` over `Umbraco:Automate`.** That
@@ -62,6 +63,7 @@ What it does not do:
 - A dispatch is not idempotent. Only temporary failures are retried (5 s and 30 s), but a dropped connection can look
   the same as one before the request arrived, so a workflow can rarely run twice.
 - Whether Umbraco Cloud resolves a separate credential per environment has not been verified.
+- **A webhook has no timestamp.** GitHub signs none, so replay protection is a one-hour memory of delivery ids in each server's memory. A captured request replayed after an hour, or after a restart, is accepted. The stored run of a webhook holds the delivery's body and its other headers, which can include names, emails and issue text.
 
 ## Rotating a leaked token
 
