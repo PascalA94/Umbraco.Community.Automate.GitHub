@@ -167,18 +167,27 @@ internal static class WebhookEventReader
     }
 
     /// <summary>
-    /// Makes third-party text safe to bind and display: line breaks and tabs become spaces, other control characters and
-    /// the invisible or direction-changing ones (which can make text read differently from what it says) are removed,
+    /// Makes third-party text safe to display and bind as data, not safe to run: line breaks and tabs become spaces,
+    /// other control characters, the invisible or direction-changing ones (which can make text read differently from
+    /// what it says) and the Unicode tag characters (invisible text a model can read as an instruction) are removed,
     /// the result is cut to <paramref name="maxLength"/> without splitting a surrogate pair, and blank text becomes null.
     /// </summary>
     internal static string? Clean(string value, int maxLength)
     {
         var builder = new StringBuilder(Math.Min(value.Length, maxLength));
-        foreach (var c in value)
+        for (var i = 0; i < value.Length; i++)
         {
+            var c = value[i];
             if (builder.Length >= maxLength)
             {
                 break;
+            }
+
+            // The length counts kept characters only, so a run of tag characters cannot use up the room real text needs.
+            if (IsTagCharacter(value, i))
+            {
+                i++;
+                continue;
             }
 
             if (c is '\n' or '\r' or '\t' or '\u2028' or '\u2029')
@@ -200,6 +209,13 @@ internal static class WebhookEventReader
         var result = builder.ToString().Trim();
         return result.Length == 0 ? null : result;
     }
+
+    // U+E0000 to U+E007F are invisible when rendered but can carry text a language model reads as an instruction.
+    // In UTF-16 they are the pair U+DB40 then U+DC00 to U+DC7F.
+    private static bool IsTagCharacter(string value, int index) =>
+        value[index] == '\udb40'
+        && index + 1 < value.Length
+        && value[index + 1] is >= '\udc00' and <= '\udc7f';
 
     private static bool IsInvisible(char c) =>
         c is '\u200b' or '\u200e' or '\u200f' or '\u061c' or '\u2060' or '\ufeff'

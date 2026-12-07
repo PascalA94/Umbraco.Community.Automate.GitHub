@@ -124,7 +124,7 @@ Rules that apply to every action:
 
 ## 8. M2: webhook path (outline)
 
-- Authenticator `community.github.signature`: HMAC-SHA256 over the raw body against `X-Hub-Signature-256`, constant-time compare, a replay guard keyed on `X-GitHub-Delivery`, a body size cap, secret in the credential store.
+- Authenticator `community.github.signature`: HMAC-SHA256 over the raw body against `X-Hub-Signature-256`, constant-time compare, a replay guard keyed on a hash of the signed body per automation (the `X-GitHub-Delivery` header is not signed, so it keys nothing and is only checked for shape), a body size cap, secret in the credential store.
 - Action *Read GitHub webhook event*: parses `release`, `workflow_run`, `issues` and `ping` into typed outputs, following Jira's design. HQ has no custom webhook triggers, so the generic webhook trigger plus authenticator carries it (per the Jira design [verified]).
 - Needs spike S5 (live delivery through a tunnel) and a security review before release. Ships as `17.1.0` and `18.1.0` and later `19.1.0`.
 

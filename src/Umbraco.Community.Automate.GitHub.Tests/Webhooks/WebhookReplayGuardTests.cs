@@ -1,15 +1,16 @@
+using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Umbraco.Community.Automate.GitHub.Webhooks;
 
 namespace Umbraco.Community.Automate.GitHub.Tests.Webhooks;
 
-/// <summary>The replay guard on its own, with a fake clock.</summary>
+/// <summary>The replay guard on its own, with a fake clock. It is keyed on the signed body, not the unsigned delivery id.</summary>
 public class WebhookReplayGuardTests
 {
-    private static readonly Guid A = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid B = Guid.Parse("22222222-2222-2222-2222-222222222222");
-    private static readonly Guid C = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly byte[] A = Encoding.UTF8.GetBytes("{\"n\":1}");
+    private static readonly byte[] B = Encoding.UTF8.GetBytes("{\"n\":2}");
+    private static readonly byte[] C = Encoding.UTF8.GetBytes("{\"n\":3}");
 
     private static (WebhookReplayGuard Guard, FakeTimeProvider Time) Create(int maxEntries = WebhookReplayGuard.DefaultMaxEntries)
     {
@@ -29,7 +30,7 @@ public class WebhookReplayGuardTests
     }
 
     [Fact]
-    public void TryAccept_SameIdOtherScope_Accepted()
+    public void TryAccept_SameBodyOtherScope_Accepted()
     {
         var (guard, _) = Create();
 
@@ -60,11 +61,33 @@ public class WebhookReplayGuardTests
         Assert.False(guard.TryAccept("scope", C, out var reason));
         Assert.Contains("capacity", reason, StringComparison.OrdinalIgnoreCase);
 
-        // The refused id was not remembered as accepted, and the full cache did not evict an accepted one.
+        // The refused body was not remembered as accepted, and the full cache did not evict an accepted one.
         Assert.False(guard.TryAccept("scope", A, out _));
 
         time.Advance(WebhookReplayGuard.Retention + TimeSpan.FromSeconds(1));
         Assert.True(guard.TryAccept("scope", C, out _));
+    }
+
+    [Fact]
+    public void TryAccept_SameScopeDifferentBody_Accepted()
+    {
+        var (guard, _) = Create();
+
+        Assert.True(guard.TryAccept("scope", A, out _));
+        Assert.True(guard.TryAccept("scope", B, out _));
+    }
+
+    // A one-byte change is a different body, so it must not collide with the first.
+    [Fact]
+    public void TryAccept_BodiesDifferingByOneByte_AreDifferentEntries()
+    {
+        var (guard, _) = Create();
+        byte[] first = [1, 2, 3, 4];
+        byte[] second = [1, 2, 3, 5];
+
+        Assert.True(guard.TryAccept("scope", first, out _));
+        Assert.True(guard.TryAccept("scope", second, out _));
+        Assert.False(guard.TryAccept("scope", first.ToArray(), out _));
     }
 
     [Fact]

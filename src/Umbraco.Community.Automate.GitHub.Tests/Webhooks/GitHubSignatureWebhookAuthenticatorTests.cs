@@ -286,9 +286,9 @@ public class GitHubSignatureWebhookAuthenticatorTests
         Assert.False(rig.Validate(WebhookRig.Signed(new string('é', (Cap / 2) + 1))));
     }
 
-    // An over-cap declared length is refused before any hashing, and the refusal does not consume the delivery id.
+    // An over-cap declared length is refused before any hashing, so it records nothing in the replay guard.
     [Fact]
-    public void Body_OverCap_DoesNotConsumeDeliveryId()
+    public void Body_OverCap_DoesNotConsumeReplayEntry()
     {
         var rig = new WebhookRig();
 
@@ -296,7 +296,10 @@ public class GitHubSignatureWebhookAuthenticatorTests
         Assert.True(rig.Validate(WebhookRig.Signed(WebhookRig.Payload())));
     }
 
-    // ---- Delivery id and replay ------------------------------------------------------------------------------------
+    // ---- Replay and delivery header --------------------------------------------------------------------------------
+    // GitHub signs no timestamp and the X-GitHub-Delivery header is outside the HMAC, so anyone holding one signed
+    // delivery can resend it with a fresh GUID. The signed body is the only thing the sender cannot change, so it keys
+    // the replay check.
 
     [Fact]
     public void Replay_SameDelivery_Rejected()
@@ -308,29 +311,29 @@ public class GitHubSignatureWebhookAuthenticatorTests
         Assert.False(rig.Validate(WebhookRig.Signed(body)));
     }
 
-    // Delivery ids are the key, not the body: two different events never share one, and a replay of the id with
-    // any body (even a validly signed different one) is still a replay.
+    // The delivery id keys nothing: a different validly signed body is a different delivery even under the same id.
     [Fact]
-    public void Replay_SameDeliveryDifferentBody_Rejected()
+    public void Replay_SameDeliveryDifferentSignedBody_Accepted()
     {
         var rig = new WebhookRig();
 
         Assert.True(rig.Validate(WebhookRig.Signed(WebhookRig.Payload())));
-        Assert.False(rig.Validate(WebhookRig.Signed(WebhookRig.Payload(",\"n\":2"))));
+        Assert.True(rig.Validate(WebhookRig.Signed(WebhookRig.Payload(",\"n\":2"))));
     }
 
+    // The attack the delivery-id key allowed: the captured signed request resent with a fresh GUID.
     [Fact]
-    public void Replay_SameBodyDifferentDelivery_Accepted()
+    public void Replay_SameBodyDifferentDelivery_Rejected()
     {
         var rig = new WebhookRig();
         var body = WebhookRig.Payload();
 
         Assert.True(rig.Validate(WebhookRig.Signed(body, delivery: Guid.NewGuid())));
-        Assert.True(rig.Validate(WebhookRig.Signed(body, delivery: Guid.NewGuid())));
+        Assert.False(rig.Validate(WebhookRig.Signed(body, delivery: Guid.NewGuid())));
     }
 
     [Fact]
-    public void Replay_SameDeliveryOtherAutomation_Accepted()
+    public void Replay_SameBodyOtherAutomation_Accepted()
     {
         var rig = new WebhookRig();
         var body = WebhookRig.Payload();
@@ -339,9 +342,9 @@ public class GitHubSignatureWebhookAuthenticatorTests
         Assert.True(rig.Validate(WebhookRig.Signed(body, automationId: Guid.NewGuid().ToString())));
     }
 
-    // The valid-HMAC rule: a forged request must not use up an id GitHub is about to send for real.
+    // The valid-HMAC rule: a forged request must not use up an entry for a body GitHub is about to send for real.
     [Fact]
-    public void Replay_BadSignature_DoesNotConsumeDeliveryId()
+    public void Replay_BadSignature_DoesNotConsumeReplayEntry()
     {
         var rig = new WebhookRig();
         var body = WebhookRig.Payload();
@@ -387,8 +390,9 @@ public class GitHubSignatureWebhookAuthenticatorTests
         Assert.False(rig.Validate(WebhookRig.Signed(body, automationId: WebhookRig.AutomationId.ToString("D").ToUpperInvariant())));
     }
 
+    // Respelling the unsigned header does not make a captured request new.
     [Fact]
-    public void Replay_DeliveryIdCaseDoesNotMatter()
+    public void Replay_SameBodyDeliveryIdRespelled_Rejected()
     {
         var rig = new WebhookRig();
         var body = Encoding.UTF8.GetBytes(WebhookRig.Payload());
@@ -441,15 +445,16 @@ public class GitHubSignatureWebhookAuthenticatorTests
     }
 
     [Fact]
-    public async Task Replay_ConcurrentSameDelivery_OnlyOneAccepted()
+    public async Task Replay_ConcurrentSameBody_OnlyOneAccepted()
     {
         var rig = new WebhookRig();
         var body = WebhookRig.Payload();
         using var start = new ManualResetEventSlim();
 
+        // A fresh delivery id per request: only the body can be what makes exactly one of them win.
         var tasks = Enumerable.Range(0, 32).Select(_ => Task.Run(() =>
         {
-            var context = WebhookRig.Signed(body);
+            var context = WebhookRig.Signed(body, delivery: Guid.NewGuid());
             start.Wait();
             return rig.Validate(context);
         })).ToArray();

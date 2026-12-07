@@ -1,10 +1,13 @@
+using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 
 namespace Umbraco.Community.Automate.GitHub.Webhooks;
 
 /// <summary>
-/// Rejects a GitHub delivery id already accepted for the same automation. GitHub signs no timestamp, so this is the
-/// only replay defence: a captured request cannot be replayed while its id is remembered. It runs only after the
+/// Rejects a signed body already accepted for the same automation. GitHub signs no timestamp, so this is the only
+/// replay defence: a captured request cannot be replayed while its body hash is remembered. The key is the body, not
+/// the <c>X-GitHub-Delivery</c> id, because that header is outside the HMAC: anyone holding one signed delivery could
+/// resend it with a fresh id, whereas the signed body is the one thing a sender cannot change. It runs only after the
 /// signature has passed, so unauthenticated traffic cannot fill it.
 /// </summary>
 /// <remarks>
@@ -14,13 +17,14 @@ namespace Umbraco.Community.Automate.GitHub.Webhooks;
 /// silently drop an entry, letting a replay through. Entries are pruned against the injected <see cref="TimeProvider"/>
 /// (not the cache's own system clock) so expiry and tests follow one clock. Insertion order is expiry order because
 /// the retention is constant, so pruning only ever looks at the front of the queue.
-/// A manual "Redeliver" in GitHub reuses the original delivery id, so it is refused until <see cref="Retention"/> has
-/// passed. That is deliberate: it is indistinguishable from a replay.
+/// A manual "Redeliver" in GitHub resends the same body, so it is refused until <see cref="Retention"/> has passed.
+/// That is deliberate: it is indistinguishable from a replay. For the same reason two deliveries with byte-identical
+/// bodies inside the hour count as one, for example one event sent by two webhooks to the same address.
 /// </remarks>
 internal sealed class WebhookReplayGuard
 {
     /// <summary>
-    /// How long a delivery id is remembered. GitHub has no timestamp to bound a replay, so this bounds it instead:
+    /// How long a body hash is remembered. GitHub has no timestamp to bound a replay, so this bounds it instead:
     /// long enough to stop an immediate replay, short enough that a manual redelivery from GitHub's UI works the
     /// same hour.
     /// </summary>
@@ -48,12 +52,13 @@ internal sealed class WebhookReplayGuard
     }
 
     /// <summary>
-    /// Accepts the delivery id once per <paramref name="replayScope"/> while it is remembered.
-    /// <paramref name="reason"/> says why it was refused, without request content.
+    /// Accepts the verified <paramref name="body"/> (the bytes the HMAC was checked over) once per
+    /// <paramref name="replayScope"/> while its hash is remembered. <paramref name="reason"/> says why it was refused,
+    /// without request content.
     /// </summary>
-    public bool TryAccept(string replayScope, Guid deliveryId, out string? reason)
+    public bool TryAccept(string replayScope, ReadOnlySpan<byte> body, out string? reason)
     {
-        var key = $"{replayScope}:{deliveryId:D}";
+        var key = $"{replayScope}:{Convert.ToHexStringLower(SHA256.HashData(body))}";
 
         // Two identical concurrent deliveries must not both pass, so the check and the add are one step.
         lock (_gate)
@@ -63,11 +68,11 @@ internal sealed class WebhookReplayGuard
 
             if (_seen.ContainsKey(key))
             {
-                reason = "This delivery was already accepted (replay).";
+                reason = "This signed body was already accepted (replay).";
                 return false;
             }
 
-            // A full guard refuses rather than evicting: evicting an accepted id would let that delivery replay.
+            // A full guard refuses rather than evicting: evicting an accepted entry would let that body replay.
             if (_seen.Count >= _maxEntries)
             {
                 _logger.LogWarning("GitHub webhook replay guard is full ({MaxEntries} entries); refusing deliveries until entries expire.", _maxEntries);
