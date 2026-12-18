@@ -4,6 +4,14 @@ Versions follow `<Umbraco major>.<minor>.<patch>`. One tag ships the 17 and 18 l
 
 ## Unreleased
 
+## 19.1.0
+
+First release of line 19, built and tested against Umbraco 19.0.0 and Umbraco Automate 19.0.0, on .NET 11. It ships from the tag `release/19.1.0` and has the same actions, authenticators and settings as 18.1.0 and 17.1.0, including receiving GitHub events. Nothing already released changes.
+
+- Floors are Umbraco CMS 19.0.0 and Automate 19.0.0 (`[19.0.0, 20.0.0)` for both).
+- The frozen surface (aliases, settings and output names) is unchanged and checked by the same snapshot test.
+- Not checked against GitHub on line 19: the live gate ran on lines 17 and 18 only, because it needs a personal token.
+
 ## 18.1.0
 
 Ships 18.1.0 and 17.1.0 from one tag (`release/1.0`). Adds receiving GitHub events. Nothing already released changes.
