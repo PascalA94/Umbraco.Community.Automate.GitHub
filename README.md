@@ -9,7 +9,7 @@ Automate actions for GitHub: dispatch workflows, create issues and comments, and
 
 A community package, not made or supported by Umbraco HQ. It is not affiliated with or endorsed by GitHub. "GitHub" is a trademark of GitHub, Inc.
 
-Requires Umbraco 17.8.2 or later with Umbraco Automate 17.5.1 or later, or Umbraco 18.3.2 or later with Automate 18.5.1 or later. .NET 10. A line for Umbraco 19 (.NET 11) follows once Umbraco 19.0.0 is stable.
+Requires Umbraco 17.8.2 or later with Umbraco Automate 17.5.1 or later, Umbraco 18.3.2 or later with Automate 18.5.1 or later (both .NET 10), or Umbraco 19.0.0 or later with Automate 19.0.0 or later (.NET 11).
 
 ## What it does
 
@@ -21,7 +21,7 @@ When something happens in Umbraco, do something in GitHub:
 - **Create or update GitHub file:** commits a file (for example a published page as JSON or markdown) to a branch. Read the [warning](#create-or-update-file-read-this-first) first.
 - **Get GitHub workflow run:** reads a run's status and conclusion, so a later step can react to the build you started.
 - **Coalescing (opt-in):** 50 pages published in one go can give one dispatch, not 50.
-- **Receive GitHub events (17.1.0 and 18.1.0):** start an automation when a release is published, a workflow run finishes or an issue is opened. A signature check proves the request came from GitHub, and **Read GitHub webhook event** turns it into outputs. See [Receive GitHub events](#receive-github-events).
+- **Receive GitHub events (17.1.0, 18.1.0 and 19.1.0):** start an automation when a release is published, a workflow run finishes or an issue is opened. A signature check proves the request came from GitHub, and **Read GitHub webhook event** turns it into outputs. See [Receive GitHub events](#receive-github-events).
 
 ### Why not the HTTP Request action?
 
@@ -53,7 +53,7 @@ The repositories and names in these screenshots are made up.
 |---|---|---|
 | 18.x | 18 (18.3.2 or later) | 18.5.1 or later |
 | 17.x | 17 (17.8.2 or later) | 17.5.1 or later |
-| 19.x | 19 | Not released yet: it follows Umbraco 19.0.0 stable |
+| 19.x | 19 (19.0.0 or later) | 19.0.0 or later |
 
 GitHub.com only. GitHub Enterprise Server is not supported. The package sends `X-GitHub-Api-Version: 2026-03-10` on every request, so GitHub's answers keep the same shape when GitHub changes its default.
 
@@ -203,7 +203,7 @@ Several steps writing to the **same branch at the same time** can see a conflict
 
 ## Receive GitHub events
 
-*Available from 17.1.0 and 18.1.0.* GitHub can call your site when something happens in a repository. The package adds an authenticator for Automate's **Webhook** trigger and an action that reads the event.
+*Available from 17.1.0, 18.1.0 and 19.1.0.* GitHub can call your site when something happens in a repository. The package adds an authenticator for Automate's **Webhook** trigger and an action that reads the event.
 
 1. **Set a secret.** Make a long random one, for example `openssl rand -hex 32`, and set it as `Umbraco:Automate:GitHub:Credentials:<name>:WebhookSecret` the same way as the token. It must be at least 32 characters. It is read on each request, so changing it needs no restart.
 2. **Make the automation.** Use the **Webhook** trigger, choose the authenticator **GitHub webhook secret** and enter the credential name. Add **Read GitHub webhook event** after it. Save and publish, then copy the automation's webhook address from the trigger. It looks like `https://<your site>/automate/webhook/<automation id>`.

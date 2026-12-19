@@ -6,7 +6,7 @@
 |---|---|---|
 | 18.x | 18 (18.3.2 or later) | Yes |
 | 17.x | 17 (17.8.2 or later) | Yes |
-| 19.x | 19 | Not released yet |
+| 19.x | 19 (19.0.0 or later) | Yes |
 
 Security fixes are released as patch versions on each supported line.
 
@@ -40,7 +40,7 @@ What it does:
   `..` and odd characters, is create-only unless the step turns Overwrite on, and can be limited to named branches and
   folders per credential.
 - Takes result links only from github.com and only inside the repository the request named.
-- From 17.1.0 and 18.1.0, checks GitHub's webhook signature (HMAC-SHA256 over the raw body, constant-time compare), refuses a replayed request (the same signed body) and any body over 25 MiB, and leaves both signature headers out of the stored run. Text read from an event is cleaned and shortened, and nothing from an event is used to build a request.
+- From 17.1.0, 18.1.0 and 19.1.0, checks GitHub's webhook signature (HMAC-SHA256 over the raw body, constant-time compare), refuses a replayed request (the same signed body) and any body over 25 MiB, and leaves both signature headers out of the stored run. Text read from an event is cleaned and shortened, and nothing from an event is used to build a request.
 
 What it does not do:
 - **It cannot stop an operator widening Automate's `AllowedConfigurationKeyPrefixes` over `Umbraco:Automate`.** That
